@@ -765,6 +765,7 @@ shellXML[catalog_Association, cfg_Association] := Module[
         ];
         parts = DeleteCases[{
             If[showHeader, headerXML[catalog, cfg, layoutEl], layoutEl],
+            exitEl,
             XMLElement["div", {"class" -> "pp-main"}, DeleteCases[{
                 If[hasLeft, XMLElement["nav", {"class" -> "pp-side", "aria-label" -> "Guides and tutorials"}, leftItems], Nothing],
                 If[hasLeft, splitterXML["Left", "Expression"], Nothing],
@@ -772,7 +773,6 @@ shellXML[catalog_Association, cfg_Association] := Module[
                 If[hasSymbols, splitterXML["Right", "Expression"], Nothing],
                 If[hasSymbols, XMLElement["nav", {"class" -> "pp-side-right", "aria-label" -> "Symbols"}, rightItems], Nothing]
             }, Nothing]],
-            exitEl,
             If[showFooter, footerXML[cfg], Nothing]
         }, Nothing];
         XMLElement["div", Join[

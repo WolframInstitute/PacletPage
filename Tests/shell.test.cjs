@@ -205,3 +205,46 @@ test('Copy link copies the address of the page shown, the host\'s where it gives
   assert.ok(result.marked && result.unmarked);
   assert.strictEqual(result.title, 'Copy link to this page');
 }));
+
+test('Fullscreen exit follows the page scrollport and clears the page tools', () => withPage(async (tab) => {
+  await tab.evaluate(() => {
+    const root = document.querySelector('.pp-shell');
+    const stage = document.createElement('div');
+    stage.id = 'stage';
+    const toolbar = document.createElement('div');
+    toolbar.id = 'nbtools';
+    root.before(stage);
+    stage.append(toolbar, root);
+    window.mountPacletShell(root);
+  });
+  await tab.addStyleTag({ content: `
+    body { margin: 0; }
+    .pp-notebook { height: 1800px; }
+    body.studio #stage { position: absolute; inset: 63px 200px 0 0; overflow: auto; --pp-sticky-top: 52px; }
+    body.studio #nbtools { position: sticky; top: 0; height: 52px; z-index: 60; }
+    body.full #stage { inset: 0; --pp-sticky-top: 0px; --pp-full-exit-right: 52px; }
+    body.full #nbtools { display: none; }
+  ` });
+  for (const mode of ['', 'studio', 'studio full']) {
+    await tab.evaluate(mode => { document.body.className = mode; }, mode);
+    const exit = tab.locator('.pp-full-exit');
+    await tab.getByRole('button', { name: 'Toggle fullscreen' }).click();
+    for (const top of [0, 600]) {
+      const box = await tab.evaluate(top => {
+        const stage = document.querySelector('#stage'), shell = document.querySelector('.pp-shell');
+        const scrollport = document.body.classList.contains('studio') ? stage : document.scrollingElement;
+        scrollport.scrollTop = top;
+        const rect = sel => shell.querySelector(sel).getBoundingClientRect();
+        const exit = rect('.pp-full-exit'), tool = rect('.pp-pagetools > :last-child');
+        return { top: exit.top, right: shell.getBoundingClientRect().right - exit.right, gap: exit.left - tool.right,
+          offset: rect('.pp-main').top - shell.getBoundingClientRect().top, scroll: scrollport.scrollTop,
+          hit: shell.querySelector('.pp-full-exit').contains(document.elementFromPoint(exit.x + 15, exit.y + 15)) };
+      }, top);
+      assert.deepStrictEqual(box, { top: mode === 'studio' ? 125 : 10, right: mode.endsWith('full') ? 52 : 12,
+        gap: 8, offset: 0, scroll: top, hit: true });
+    }
+    await exit.click();
+    assert.equal(await exit.isVisible(), false);
+    await tab.evaluate(() => { document.scrollingElement.scrollTop = document.querySelector('#stage').scrollTop = 0; });
+  }
+}));

@@ -97,7 +97,8 @@
 .pp-shell .pp-copy-link.copied { color: #8fd694; border-color: rgba(143, 214, 148, .5); }
 .pp-shell .pp-copy-link svg { width: 16px; height: 16px; }
 .pp-shell .pp-full-exit {
-  display: none; position: fixed; top: calc(var(--pp-sticky-top) + 10px); right: var(--pp-full-exit-right); z-index: 30;
+  display: none; position: sticky; order: -1; align-self: flex-end; flex-shrink: 0;
+  top: calc(var(--pp-sticky-top) + 10px); margin: 10px var(--pp-full-exit-right) -40px 0; z-index: 30;
   width: 30px; height: 30px; padding: 0; border-radius: 5px; align-items: center; justify-content: center;
   border: 1px solid var(--pp-exit-line); background: var(--pp-exit-bg); color: var(--pp-exit-fg);
   box-shadow: 0 2px 8px rgba(0, 0, 0, .15); cursor: pointer;
@@ -140,7 +141,7 @@
   position: sticky; top: calc(var(--pp-sticky-top) + 56px); z-index: 4;
   display: flex; justify-content: flex-end; gap: 6px; padding: 4px 4px 0; pointer-events: none;
 }
-.pp-shell.pp-fullscreen .pp-pagetools { top: calc(var(--pp-sticky-top) + 10px); }
+.pp-shell.pp-fullscreen .pp-pagetools { top: calc(var(--pp-sticky-top) + 10px); padding-right: calc(var(--pp-full-exit-right) + 14px); }
 .pp-shell .pp-pagetool {
   pointer-events: auto; display: inline-flex; align-items: center; gap: 4px;
   font: 12px/1 var(--pp-font); color: var(--pp-ink); background: var(--pp-bg);
