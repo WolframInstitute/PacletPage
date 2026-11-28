@@ -29,6 +29,7 @@
   /* The page controls, fixed so a long page never scrolls them out of reach; each stays hidden
      until the script has what it needs. */
   #pagetools { position: fixed; top: 10px; right: 14px; z-index: 30; display: flex; gap: 6px; }
+  html[data-pp-fullscreen] #pagetools { right: 52px; }
   .pagetool {
     display: none; font: 12px/1 "Source Sans Pro", -apple-system, sans-serif; color: #444;
     background: rgba(255, 255, 255, .92); border: 1px solid #d8d8d8; border-radius: 4px;

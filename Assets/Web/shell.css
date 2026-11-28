@@ -118,7 +118,7 @@
 /* the three columns */
 .pp-shell .pp-main { flex: 1; display: flex; align-items: stretch; min-width: 0; }
 .pp-shell .pp-side, .pp-shell .pp-side-right {
-  flex: 0 0 auto; align-self: flex-start; position: sticky; top: calc(var(--pp-sticky-top) + 51px);
+  flex: 0 0 auto; min-width: 140px; max-width: 480px; align-self: flex-start; position: sticky; top: calc(var(--pp-sticky-top) + 51px);
   min-height: calc(100vh - var(--pp-sticky-top) - 140px); max-height: calc(100vh - var(--pp-sticky-top) - 96px);
   overflow-y: auto; overflow-x: hidden; background: var(--pp-panel); padding: 12px 0 36px;
 }
@@ -333,7 +333,7 @@
   .pp-shell .pp-main { flex-direction: column; }
   .pp-shell .pp-split { display: none; }
   .pp-shell .pp-side, .pp-shell .pp-side-right {
-    width: 100%; position: static; min-height: 0; max-height: none;
+    width: 100%; min-width: 0; max-width: none; position: static; min-height: 0; max-height: none;
     border-left: none; border-right: none; border-bottom: 1px solid var(--pp-line); padding: 8px 0 12px;
   }
   .pp-shell .pp-meta, .pp-shell .pp-sub { display: none; }

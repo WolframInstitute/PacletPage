@@ -667,7 +667,7 @@ headerXML[catalog_Association, cfg_Association, layoutEl_] := Module[
         XMLElement["header", {"id" -> "hdr"}, DeleteCases[{
             XMLElement["button", {"id" -> "navToggle", "type" -> "button", "aria-label" -> "Guides and tutorials", "aria-controls" -> "side", "aria-expanded" -> "false"}, {"\:2630"}],
             XMLElement["a", {"class" -> "brand", "id" -> "homelink", "href" -> "#"}, brandKids],
-            filterInputXML["", "HTML"],
+            If[TrueQ[Lookup[cfg, "ShowFilter", True]], filterInputXML["", "HTML"], Nothing],
             XMLElement["button", {"id" -> "symToggle", "type" -> "button", "aria-label" -> "Symbols", "aria-controls" -> "side-right", "aria-expanded" -> "false"}, {"\:22ee"}],
             layoutEl,
             themeButtonXML[Lookup[cfg, "Theme", "off"]],

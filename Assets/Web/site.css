@@ -318,8 +318,8 @@ body.pp-fullscreen .pp-full-exit { display: inline-flex; }
 .splitter:hover::before, .splitter.dragging::before { background: var(--pp-accent); }
 .splitter:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: -2px; }
 /* while dragging, the frame must not swallow the pointer */
-#main.resizing #frame { pointer-events: none; }
-#main.resizing { cursor: col-resize; user-select: none; }
+.pp-resizing #main #frame { pointer-events: none; }
+.pp-resizing #main { cursor: col-resize; user-select: none; }
 
 @media (max-width: 900px) {
   /* the rails are drawers here, so there is nothing to resize or collapse on desktop */

@@ -13,8 +13,6 @@
 
 const MAX_FILES = 3;
 const MAX_BYTES = 20 * 1000 * 1000;
-const RAIL_MIN = 140;
-const RAIL_MAX = 480;
 
 const ENGLISH = {
   noMatches: 'no matches',
@@ -33,11 +31,11 @@ const ENGLISH = {
   close: 'Close',
   remove: 'Remove {name}',
   send: 'Send feedback',
-  sending: 'Sending…',
+  sending: 'Sending\u2026',
   thanksTitle: 'Thank you',
   thanks: 'Your feedback was sent.',
   allFeedback: 'All feedback',
-  orEmail: ' · or email ',
+  orEmail: ' \u00b7 or email ',
   emailOnly: 'Or email ',
   needText: 'Please say what is wrong, unclear or missing.',
   badEmail: 'That email address does not look right.',
@@ -54,8 +52,8 @@ const ENGLISH = {
   letterNames: 'All {letter} names',
   otherNames: 'Other {letter} names',
   ofSymbols: '{count} of {total} {letter} symbols',
-  letterSymbols: '{letter} · {total} symbols',
-  letterSymbol: '{letter} · {total} symbol',
+  letterSymbols: '{letter} \u00b7 {total} symbols',
+  letterSymbol: '{letter} \u00b7 {total} symbol',
   matchingSymbols: '{count} matching symbols',
   matchingSymbol: '{count} matching symbol',
   noMatchingSymbols: 'No matching symbols'
@@ -188,7 +186,9 @@ export function mountPacletShell(root, opts = {}) {
       const old = rails.get(nav);
       if (old && old.key === key) { next.set(nav, old); continue; }
       const byId = new Map();
-      for (const a of nav.querySelectorAll('a[data-id]')) {
+      const rest = nav === parts.right && q('template.symbol-rest, #symbol-rest');
+      const containers = rest ? [nav, rest.content] : [nav];
+      for (const container of containers) for (const a of container.querySelectorAll('a[data-id]')) {
         const id = a.getAttribute('data-id');
         if (!byId.has(id)) byId.set(id, []);
         byId.get(id).push(a);
@@ -200,8 +200,15 @@ export function mountPacletShell(root, opts = {}) {
   function allLinks() {
     const links = [];
     for (const { byId } of rails.values()) for (const list of byId.values()) links.push(...list);
-    if (symbolIndex) for (const entry of symbolIndex.entries) if (!links.includes(entry.link)) links.push(entry.link);
     return links;
+  }
+
+  function linkFor(id) {
+    for (const [nav, { byId }] of rails) {
+      const hits = byId.get(id);
+      if (hits) return pick(hits, nav);
+    }
+    return null;
   }
 
   // ---- the filter -------------------------------------------------------------------------------
@@ -227,7 +234,7 @@ export function mountPacletShell(root, opts = {}) {
     }
     for (const li of lis) li.style.display = li.__ppHit ? '' : 'none';
     for (const d of nav.querySelectorAll('details')) {
-      if (!term) d.open = !!(openState && openState.get(d));
+      if (!term) { if (openState) d.open = !!openState.get(d); }
       else { const li = d.closest('li'); if (li && li.__ppHit) d.open = true; }
     }
     // a group's label stays while its list shows a match, a separator while anything after it does
@@ -292,18 +299,11 @@ export function mountPacletShell(root, opts = {}) {
   }
   function setActive(id, link) {
     if (destroyed) return;
+    if (current && !root.contains(current)) markActive(current, false);
     for (const old of root.querySelectorAll('a[data-id].active')) markActive(old, false);
-    current = null;
-    if (!id) return;
-    let chosen = link || null;
-    if (!chosen) {
-      for (const [nav, { byId }] of rails) {
-        const hit = pick(byId.get(id) || [], nav);
-        if (hit) { chosen = hit; break; }
-      }
-    }
-    if (!chosen && symbolIndex) chosen = symbolIndex.linkFor(id);
-    if (!chosen) return;
+    if (!id) { current = null; return; }
+    const chosen = link || linkFor(id);
+    if (!chosen) { current = null; return; }
     if (symbolIndex && symbolIndex.active() && symbolIndex.has(chosen)) {
       if (parts.filter && parts.filter.value.trim() && !matches(chosen, parts.filter.value.trim().toLowerCase())) {
         parts.filter.value = ''; runFilter(true);
@@ -336,9 +336,9 @@ export function mountPacletShell(root, opts = {}) {
 
   // ---- the splitters ---------------------------------------------------------------------------------
   // Drag a divider to rebalance the columns, double-click to restore it; the arrow keys move it too.
-  function railWidth(rail, px) { rail.style.width = Math.round(Math.min(RAIL_MAX, Math.max(RAIL_MIN, px))) + 'px'; }
+  function railWidth(rail, px) { rail.style.width = Math.max(0, Math.round(px)) + 'px'; }
   function widthKey(rail) { return rail === parts.left ? 'pp-side-w' : 'pp-side-right-w'; }
-  function storeWidth(rail) { state.set(widthKey(rail), parseInt(rail.style.width, 10) || ''); }
+  function storeWidth(rail) { state.set(widthKey(rail), Math.round(rail.getBoundingClientRect().width)); }
   function applyWidths() {
     for (const rail of [parts.left, parts.right]) {
       if (!rail) continue;
@@ -386,7 +386,7 @@ export function mountPacletShell(root, opts = {}) {
       for (const link of painted) links.splice(Number(link.parentNode.dataset.position), 0, link);
       rest.remove();
     }
-    const byLetter = new Map(), byLink = new Map(), byId = new Map(), prefixCache = new Map();
+    const byLetter = new Map(), byLink = new Map(), prefixCache = new Map();
     const entries = links.map((link) => {
       const row = link.parentNode, id = link.getAttribute('data-id'), name = id.replace(/^ref\//, ''),
         initial = row.dataset.letter || (Array.from(name)[0] || '#').toUpperCase(),
@@ -394,7 +394,6 @@ export function mountPacletShell(root, opts = {}) {
       if (!byLetter.has(initial)) byLetter.set(initial, []);
       byLetter.get(initial).push(entry);
       byLink.set(link, entry);
-      byId.set(id, link);
       return entry;
     });
     byLetter.set('All', entries);
@@ -429,7 +428,7 @@ export function mountPacletShell(root, opts = {}) {
             return head.toLowerCase() === prefix && endsWord(entry.name, head);
           }));
           if (branch.length > 1 && prefix.length > depth && (!readable || branch.length > 60)) split(branch, prefix.length);
-          else choices.set(prefix, { entries: branch, label: first.name + (branch.length > 1 ? '…' : '') });
+          else choices.set(prefix, { entries: branch, label: first.name + (branch.length > 1 ? '\u2026' : '') });
         }
       }
       if (group.length > batchSize) split(group, (Array.from(group[0].folded)[0] || '').length);
@@ -518,7 +517,7 @@ export function mountPacletShell(root, opts = {}) {
       if (toggle) toggle.setAttribute('aria-pressed', String(indexOn));
       term = '';
       if (browse) browse.hidden = false;
-      if (indexOn) { for (const entry of entries) entry.row.style.display = ''; jump(letter || (letterPicker && letterPicker.value) || rail.dataset.pendingLetter || 'All'); }
+      if (indexOn) { for (const entry of entries) entry.row.style.display = ''; jump(rail.dataset.pendingLetter || letter || (letterPicker && letterPicker.value) || 'All'); }
       else { visible = []; shown = 0; if (more) more.hidden = true; listAll(); }
     }
     const controls = new AbortController();
@@ -543,7 +542,7 @@ export function mountPacletShell(root, opts = {}) {
     delete rail.dataset.pendingLetter;
     delete rail.dataset.extraBatches;
     return {
-      rail, entries, filter, reveal, active: () => indexOn, has: (link) => byLink.has(link), linkFor: (id) => byId.get(id) || null,
+      rail, filter, reveal, active: () => indexOn, has: (link) => byLink.has(link),
       dispose: () => controls.abort()
     };
   }
@@ -613,7 +612,7 @@ export function mountPacletShell(root, opts = {}) {
       doc.body.appendChild(note);
     }
     const copy = el(doc, 'button', { type: 'button', text: t('copyMessage') });
-    const close = el(doc, 'button', { type: 'button', className: 'pp-fb-close', 'aria-label': t('close'), text: '×' });
+    const close = el(doc, 'button', { type: 'button', className: 'pp-fb-close', 'aria-label': t('close'), text: '\u00d7' });
     note.replaceChildren(
       el(doc, 'div', { className: 'pp-fb-hdr' }, [el(doc, 'span', { text: t('feedbackHeading') }), close]),
       el(doc, 'div', { className: 'pp-fb-meta', text: t('noMail', { to: info.to }) }),
@@ -648,7 +647,7 @@ export function mountPacletShell(root, opts = {}) {
     const mail = el(doc, 'a', { target: '_top' });
     const mailLine = el(doc, 'span', { hidden: true }, [mailSep, mail]);
     const send = el(doc, 'button', { type: 'submit', className: 'pp-fb-send', text: t('send') });
-    const dismiss = el(doc, 'button', { type: 'button', className: 'pp-fb-dismiss', 'aria-label': t('close'), text: '×' });
+    const dismiss = el(doc, 'button', { type: 'button', className: 'pp-fb-dismiss', 'aria-label': t('close'), text: '\u00d7' });
     const hmeta = el(doc, 'span', { className: 'pp-fb-hmeta' });
     const optional = (label) => el(doc, 'span', { className: 'pp-fb-opt', text: label });
     const form = el(doc, 'form', { className: 'pp-fb-form', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('feedbackHeading'), novalidate: true }, [
@@ -672,7 +671,7 @@ export function mountPacletShell(root, opts = {}) {
     for (const url of objectURLs) win.URL.revokeObjectURL(url);
     objectURLs.clear();
     fb.list.replaceChildren(...attached.map((file, i) => {
-      const remove = el(doc, 'button', { type: 'button', className: 'pp-fb-fremove', 'aria-label': t('remove', { name: file.name }), text: '×' });
+      const remove = el(doc, 'button', { type: 'button', className: 'pp-fb-fremove', 'aria-label': t('remove', { name: file.name }), text: '\u00d7' });
       remove.addEventListener('click', () => { attached.splice(i, 1); renderFiles(); say(''); }, { signal: life.signal });
       let img = null;
       if (/^image\//.test(file.type) && win.URL && win.URL.createObjectURL) {
@@ -904,7 +903,7 @@ export function mountPacletShell(root, opts = {}) {
       if (typeof saved === 'string') parts.filter.value = saved;
       else if (given && !parts.filter.value) parts.filter.value = given.getAttribute('data-pp-filter') || '';
     }
-    runFilter(false);
+    if (openState || (parts.filter && parts.filter.value)) runFilter(false);
     applyLayout();
     applyWidths();
     setupFeedbackTool();
@@ -926,7 +925,7 @@ export function mountPacletShell(root, opts = {}) {
     root.classList.remove('pp-resizing');
     mounted.delete(root);
   }
-  const handle = { destroy, setActive: (id) => setActive(id), refresh };
+  const handle = { destroy, linkFor, setActive: (id) => setActive(id), refresh };
   mounted.set(root, handle);
   refresh();
   return handle;

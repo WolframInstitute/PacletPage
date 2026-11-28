@@ -415,6 +415,7 @@ PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
                 "SymbolsRail" -> TrueQ[OptionValue["SymbolsRail"]],
                 "LayoutControls" -> controls,
                 "Theme" -> theme,
+                "ShowFilter" -> TrueQ[OptionValue["Filter"]],
                 "SymbolIndex" -> index,
                 "Footer" -> TrueQ[OptionValue["Footer"]],
                 "PacletPageVersion" -> $pacletPageVersion,
@@ -423,7 +424,7 @@ PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
                 "GuidesHeading" -> False
             |>]],
             "config" -> toJSON[shellConfig],
-            "js" -> readAsset["site.js"]
+            "js" -> StringJoin[readAsset["shell.js"], "\n", readAsset["site.js"]]
         |>],
         "page.html" -> fillTemplate[readAsset["page.html"], <|
             "title" -> esc[title],

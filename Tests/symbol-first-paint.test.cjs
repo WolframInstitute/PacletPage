@@ -18,12 +18,12 @@ function buildShell() {
         "Resource" -> "./home.html", "DocBase" -> "./", "Pages" -> pages|>;
     WriteString["stdout", PacletPageFiles[catalog, "PageURL" -> "", "SymbolIndex" -> True]["index.html"]];
   `;
-  return execFileSync('wolframscript', ['-code', source], {
+  return execFileSync(process.env.WOLFRAMSCRIPT || 'wolframscript', ['-c', source], {
     cwd: path.join(__dirname, '..'), encoding: 'utf8'
   });
 }
 
-test('The streamed shell paints its first letter and batch before the catalogs, script and web fonts', async () => {
+test('The streamed shell paints All and its first batch before the catalogs, script and web fonts', async () => {
   const html = buildShell();
   const railEnd = html.indexOf('</nav>') + '</nav>'.length;
   const script = html.indexOf('<script type="application/json"');
@@ -41,17 +41,16 @@ test('The streamed shell paints its first letter and batch before the catalogs, 
   try {
     browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
     const page = await browser.newPage({ viewport: { width: 1200, height: 850 } });
-    await page.route('https://www.wolframcdn.com/**', () => {});
+    await page.route('https://www.wolframcdn.com/**', route => route.abort());
     await page.goto('http://127.0.0.1:' + server.address().port + '/', { waitUntil: 'commit' });
     await page.waitForFunction(() => document.querySelector('.nav-symbols > :nth-child(45)'));
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
     async function checkFirstBatch() {
       const rail = page.locator('#side-right');
-      assert.ok(await rail.getByRole('button', { name: 'Jump to A', pressed: true }).isVisible());
-      assert.equal(await rail.getByLabel('Symbol group').inputValue(), '');
-      assert.equal(await rail.locator('.symbol-selection').innerText(), 'All A names');
-      assert.equal(await rail.getByRole('status').innerText(), 'A · 60 symbols');
+      assert.ok(await rail.getByRole('button', { name: 'Show all symbols', pressed: true }).isVisible());
+      assert.ok(await rail.getByLabel('Symbol group').isHidden());
+      assert.equal(await rail.getByRole('status').innerText(), 'All · 63 symbols');
       assert.equal(await rail.locator('.symbol-total').innerText(), '63');
       assert.equal(await rail.locator('.nav-symbols > li').count(), 45);
       const first = rail.getByRole('link', { name: 'Apple01' });
@@ -81,7 +80,7 @@ test('The streamed shell paints its first letter and batch before the catalogs, 
       const rail = page.locator('#side-right');
       await rail.locator('.nav-symbols > :nth-child(45)').waitFor();
       if (action === 'letter button') await rail.getByRole('button', { name: 'Jump to Z' }).click();
-      if (action === 'more') await rail.getByRole('button', { name: 'Show 15 more' }).click();
+      if (action === 'more') await rail.getByRole('button', { name: 'Show 18 more' }).click();
       if (action === 'letter picker') await rail.getByRole('combobox', { name: 'First letter' }).selectOption('$');
       if (action === 'symbol link') {
         await rail.getByRole('button', { name: 'Jump to Z' }).click();
@@ -92,7 +91,7 @@ test('The streamed shell paints its first letter and batch before the catalogs, 
       const rows = rail.locator('.nav-symbols > li');
       if (action === 'letter button') assert.deepEqual(await rows.allTextContents(), ['Zebra']);
       if (action === 'letter picker') assert.deepEqual(await rows.allTextContents(), ['$Setting']);
-      if (action === 'more') assert.equal(await rows.count(), 60);
+      if (action === 'more') assert.equal(await rows.count(), 63);
       if (action === 'symbol link') assert.equal(await rail.locator('[aria-current="page"]').getAttribute('data-id'), 'ref/Apple01');
     }
   } finally {
