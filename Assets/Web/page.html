@@ -6,6 +6,7 @@
 <title>`title`</title>
 `head`
 <style>
+`shellCSS`
   /* The page the site's frame shows. The notebook embedder renders lazily as the WINDOW scrolls
      and froze inside an overflow:auto container, so the notebook lives in normal flow: the cloud's
      static render is injected into #notebook-embed and the embedder hydrates it in place. */
@@ -39,86 +40,7 @@
   .pagetool:hover { background: #fff; border-color: #b8b8b8; color: #111; }
   .pagetool:focus-visible { outline: 2px solid #4a90d9; outline-offset: 1px; }
   #viewtoggle[data-view="source"] { background: #fdf6e3; border-color: #e3d7b0; color: #6b5a1e; }
-  /* Shown when the email link is followed: whether a mail app opens is up to the browser and the
-     system, so the address and the message stay within reach either way. */
-  #feedback-note {
-    display: none; position: fixed; top: 42px; right: 14px; z-index: 30; max-width: 330px;
-    font: 13px/1.45 "Source Sans Pro", -apple-system, sans-serif; color: #333; background: #fff;
-    border: 1px solid #d8d8d8; border-radius: 6px; padding: 10px 12px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, .12);
-  }
-  #feedback-note.on { display: block; }
-  #feedback-note strong { font-weight: 600; user-select: all; -webkit-user-select: all; }
-  #feedback-note .row { display: flex; gap: 6px; margin-top: 8px; }
-  #feedback-note .pagetool { display: block; }
-  /* The feedback panel, floating over the page: its answers go to the site's feedback form. */
-  #feedback-overlay {
-    position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-start;
-    justify-content: flex-end; padding: 44px 14px 14px; background: rgba(20, 20, 20, .28);
-  }
-  #feedback-overlay[hidden] { display: none; }
-  #feedback-form {
-    display: flex; flex-direction: column; width: min(520px, 100%); max-height: 100%; margin: 0;
-    background: #fff; border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); overflow: hidden;
-    font: 14px/1.45 "Source Sans Pro", -apple-system, sans-serif; color: #222;
-  }
-  #feedback-form .head {
-    display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 10px 16px;
-    border-bottom: 1px solid #eee; font-weight: 600; font-size: 15px;
-  }
-  #feedback-dismiss {
-    border: 0; background: none; color: #666; font-size: 22px; line-height: 1; padding: 2px 6px;
-    cursor: pointer; border-radius: 4px;
-  }
-  #feedback-dismiss:hover { background: #f2f2f2; color: #111; }
-  #feedback-form .body { padding: 12px 16px 4px; overflow: auto; }
-  #feedback-form label { display: block; font-weight: 600; margin: 10px 0 4px; }
-  #feedback-form label:first-child { margin-top: 0; }
-  #feedback-form .opt { font-weight: 400; color: #888; }
-  #feedback-form textarea, #feedback-form input[type="text"], #feedback-form input[type="email"] {
-    box-sizing: border-box; width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 4px;
-    font: inherit; color: inherit; background: #fff; resize: vertical;
-  }
-  #feedback-form textarea:focus, #feedback-form input:focus { outline: none; border-color: #4a90d9; box-shadow: 0 0 0 3px rgba(74, 144, 217, .18); }
-  #feedback-form .hp { position: absolute; left: -10000px; width: 1px; height: 1px; opacity: 0; }
-  #fb-drop {
-    border: 1.5px dashed #c8c8c8; border-radius: 6px; padding: 10px 12px; color: #666; font-size: 13px;
-    background: #fafafa;
-  }
-  #fb-drop.dragging { border-color: #4a90d9; background: #f0f6fd; }
-  #fb-browse { border: 0; background: none; padding: 0; font: inherit; color: #1a5fb4; cursor: pointer; text-decoration: underline; }
-  #fb-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  #fb-list li {
-    position: relative; display: flex; flex-direction: column; align-items: center; width: 108px;
-    padding: 6px; border: 1px solid #e3e3e3; border-radius: 6px; font-size: 11px; color: #555;
-  }
-  #fb-list img { max-width: 96px; max-height: 64px; border-radius: 3px; margin-bottom: 4px; }
-  #fb-list .name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #fb-list .remove {
-    position: absolute; top: 2px; right: 2px; border: 0; background: rgba(255, 255, 255, .9); color: #666;
-    border-radius: 50%; width: 18px; height: 18px; line-height: 16px; padding: 0; cursor: pointer;
-  }
-  #fb-status { min-height: 18px; margin: 10px 0 0; font-size: 13px; }
-  #fb-status.error { color: #b3261e; }
-  #feedback-form .foot {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px;
-    border-top: 1px solid #eee; font-size: 12px; color: #666;
-  }
-  #feedback-form .foot a { color: #1a5fb4; }
-  #fb-mailline[hidden] { display: none; }
-  #fb-send {
-    margin-left: auto; border: 0; border-radius: 4px; background: var(--pp-accent); color: #fff; padding: 8px 16px;
-    font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer;
-  }
-  #fb-send:disabled { opacity: .6; cursor: default; }
-  #feedback-form.sent .body > :not(#fb-thanks), #feedback-form.sent .foot { display: none; }
-  #fb-thanks { display: none; text-align: center; padding: 40px 10px 44px; }
-  #feedback-form.sent #fb-thanks { display: block; }
-  #fb-thanks strong { display: block; font-size: 18px; margin-bottom: 4px; }
-  @media (max-width: 640px) {
-    #feedback-overlay { padding: 0; }
-    #feedback-form { width: 100%; height: 100%; max-height: none; border-radius: 0; }
-  }
+  #feedback:not([hidden]) { display: block; }
   @media (max-width: 900px) { #notebook-embed { padding: 0 14px 40px; } }
   /* The dark theme. The cloud's render of a notebook has its colors fixed, so the notebook is
      inverted, with its hues turned back. A picture or a plot on a background of its own
@@ -138,79 +60,25 @@
   html[data-theme="dark"] #notebook-embed img.pp-graphic { border-radius: 6px; filter: brightness(.82) invert(1) hue-rotate(180deg); }
   html[data-theme="dark"] #resource-frame { background: #141516; }
   html[data-theme="dark"] #err { color: #9aa1a7; }
-  html[data-theme="dark"] #err a, html[data-theme="dark"] #fb-browse, html[data-theme="dark"] #feedback-form .foot a { color: #78aee8; }
+  html[data-theme="dark"] #err a { color: #78aee8; }
   html[data-theme="dark"] .pagetool { color: #d4d7da; background: rgba(36, 38, 41, .92); border-color: #3b3f44; }
   html[data-theme="dark"] .pagetool:hover { background: #2c2f33; border-color: #555b61; color: #fff; }
   html[data-theme="dark"] #viewtoggle[data-view="source"] { background: #3a3220; border-color: #5c4f2a; color: #e8d9a8; }
-  html[data-theme="dark"] #feedback-note { color: #d4d7da; background: #1f2124; border-color: #3b3f44; box-shadow: 0 2px 10px rgba(0, 0, 0, .5); }
-  html[data-theme="dark"] #feedback-overlay { background: rgba(0, 0, 0, .5); }
-  html[data-theme="dark"] #feedback-form { background: #1f2124; color: #e2e4e6; box-shadow: 0 8px 30px rgba(0, 0, 0, .6); }
-  html[data-theme="dark"] #feedback-form .head, html[data-theme="dark"] #feedback-form .foot { border-color: #33363a; }
-  html[data-theme="dark"] #feedback-form .opt, html[data-theme="dark"] #feedback-form .foot { color: #8f969c; }
-  html[data-theme="dark"] #feedback-dismiss { color: #a0a6ac; }
-  html[data-theme="dark"] #feedback-dismiss:hover { background: #2c2f33; color: #fff; }
-  html[data-theme="dark"] #feedback-form textarea, html[data-theme="dark"] #feedback-form input[type="text"],
-  html[data-theme="dark"] #feedback-form input[type="email"] { background: #17181a; border-color: #3b3f44; }
-  html[data-theme="dark"] #fb-drop { background: #191b1d; border-color: #43484d; color: #a0a6ac; }
-  html[data-theme="dark"] #fb-drop.dragging { background: #1d2a38; border-color: #4a90d9; }
-  html[data-theme="dark"] #fb-list li { border-color: #3b3f44; color: #b5bbc0; }
-  html[data-theme="dark"] #fb-list .remove { background: rgba(30, 32, 35, .9); color: #b5bbc0; }
-  html[data-theme="dark"] #fb-status.error { color: #f28b82; }
 </style>
 </head>
 <body>
 <div id="pagetools">
   <!-- target _top: the cloud's CSP lets a frame load network URLs only, so a mailto: link
        followed inside the frame is blocked; from the top window it opens the mail app. -->
-  <a id="feedback" class="pagetool" target="_top">Feedback</a>
+  <a id="feedback" class="pagetool" data-pp-tool="feedback" target="_top" hidden>Feedback</a>
   <button id="viewtoggle" class="pagetool" type="button"></button>
-</div>
-<div id="feedback-note" role="status">
-  No mail app opened? Write to <strong id="feedback-to"></strong>, or copy the prefilled message
-  into any email.
-  <div class="row">
-    <button id="feedback-copy" class="pagetool" type="button">Copy message</button>
-    <button id="feedback-close" class="pagetool" type="button">Close</button>
-  </div>
-</div>
-<div id="feedback-overlay" hidden>
-  <form id="feedback-form" role="dialog" aria-modal="true" aria-labelledby="feedback-heading" novalidate>
-    <div class="head">
-      <span id="feedback-heading">Feedback on this page</span>
-      <button id="feedback-dismiss" type="button" aria-label="Close">&times;</button>
-    </div>
-    <div class="body">
-      <label for="fb-feedback">What is wrong, unclear or missing?</label>
-      <textarea id="fb-feedback" name="Feedback" rows="5" maxlength="5000"></textarea>
-      <label for="fb-where">Where on the page? <span class="opt">optional</span></label>
-      <input id="fb-where" name="Where" type="text" maxlength="500" placeholder="a section, an example or an output">
-      <label for="fb-expected">What did you expect instead? <span class="opt">optional</span></label>
-      <textarea id="fb-expected" name="Expected" rows="2" maxlength="2000"></textarea>
-      <label>Screenshots or files <span class="opt">optional, up to three</span></label>
-      <div id="fb-drop">Paste a screenshot (Cmd+V or Ctrl+V), drop files here, or
-        <button id="fb-browse" type="button">choose files</button>.
-        <input id="fb-files" type="file" multiple hidden>
-      </div>
-      <ul id="fb-list"></ul>
-      <label for="fb-email">Your email <span class="opt">optional, if you would like a reply</span></label>
-      <input id="fb-email" name="Email" type="email" maxlength="200" placeholder="you@example.org">
-      <input class="hp" name="Website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <p id="fb-status" role="status"></p>
-      <div id="fb-thanks"><strong>Thank you</strong><span id="fb-thanks-text">Your feedback was sent.</span></div>
-    </div>
-    <div class="foot">
-      <span class="links"><a id="fb-all" target="_blank" rel="noopener"
-          title="The feedback this site has collected, for its team">All feedback</a><span id="fb-mailline" hidden><span id="fb-mailsep"> &middot;
-        or email </span><a id="feedback-mail" target="_top"></a></span></span>
-      <button id="fb-send" type="submit">Send feedback</button>
-    </div>
-  </form>
 </div>
 <script type="application/json" id="pp-config">`config`</script>
 <div id="notebook-embed"></div>
 <iframe id="resource-frame" title="resource page"></iframe>
 <div id="err">This page could not be loaded.</div>
-<script>
+<script type="module">
+`shellJS`
 (function () {
   var C = JSON.parse(document.getElementById('pp-config').textContent),
       node = document.getElementById('notebook-embed'),
@@ -336,9 +204,7 @@
   // ---- feedback --------------------------------------------------------------------------------
   // The Feedback button opens the panel when the site has a feedback form, and an email prefilled
   // from the template when the template names a recipient; with neither it stays hidden.
-  if (C.thanks) document.getElementById('fb-thanks-text').textContent = C.thanks;
-  var FORM = C.form,
-      feedback = document.getElementById('feedback'),
+  var feedback = document.getElementById('feedback'),
       link = C.site ? C.site + '#' + id : location.href,
       info = {
         title: site ? site.title(id) : name,
@@ -367,217 +233,24 @@
   }
   // C.mail, the email template: "To:" and "Subject:" lines, a blank line, then the body, with
   // {title}, {page}, {link}, {view}, {notebook} and {date} filled in from info
-  var msg = feedbackMessage(C.mail || ''),
-      note = document.getElementById('feedback-note'),
-      noteTimer;
-
-  function showNote() {
-    document.getElementById('feedback-copy').textContent = 'Copy message';
-    note.classList.add('on');
-    clearTimeout(noteTimer);
-    noteTimer = setTimeout(function () { note.classList.remove('on'); }, 30000);
+  var msg = feedbackMessage(C.mail || '');
+  feedback.dataset.ppFeedbackTitle = info.title;
+  feedback.dataset.ppFeedbackView = viewLabel;
+  feedback.dataset.ppFeedbackPage = id;
+  if (C.form) {
+    feedback.dataset.ppFeedbackUrl = C.form;
+    feedback.href = C.form;
+    feedback.title = 'Report a problem with this page or suggest an improvement';
+    if (C.allFeedback !== false) feedback.dataset.ppAllFeedback = C.form.replace(/\/Form$/, '/All');
   }
-
+  if (C.thanks) feedback.dataset.ppFeedbackThanks = C.thanks;
   if (msg) {
-    // RFC 6068: the address stays readable; subject and body are percent-encoded, breaks as CRLF
-    var mailto = 'mailto:' + msg.to + '?subject=' + encodeURIComponent(msg.subject) +
-      '&body=' + encodeURIComponent(msg.body.replace(/\n/g, '\r\n'));
-    feedback.href = mailto;
-    document.getElementById('feedback-to').textContent = msg.to;
-    var mail = document.getElementById('feedback-mail');
-    mail.href = mailto;
-    mail.textContent = msg.to;
-    document.getElementById('fb-mailline').hidden = false;
-    mail.addEventListener('click', function () { closeForm(); showNote(); });
-    var copy = document.getElementById('feedback-copy');
-    copy.addEventListener('click', function () {
-      var text = 'To: ' + msg.to + '\nSubject: ' + msg.subject + '\n\n' + msg.body;
-      function legacyCopy() {
-        var ta = document.createElement('textarea'), ok = false;
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try { ok = document.execCommand('copy'); } catch (e) {}
-        document.body.removeChild(ta);
-        return ok;
-      }
-      function done(ok) { copy.textContent = ok ? 'Copied' : 'Copy failed: select the address'; }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(legacyCopy()); });
-      } else {
-        done(legacyCopy());
-      }
-    });
-    document.getElementById('feedback-close').addEventListener('click', function () {
-      note.classList.remove('on');
-    });
+    feedback.dataset.ppFeedbackTo = msg.to;
+    feedback.dataset.ppFeedbackSubject = msg.subject;
+    feedback.dataset.ppFeedbackBody = msg.body;
+    if (!C.form) feedback.title = 'Report a problem with this page (opens an email to ' + msg.to + ')';
   }
-  if (FORM || msg) {
-    feedback.title = FORM ? 'Report a problem with this page or suggest an improvement'
-                          : 'Report a problem with this page (opens an email to ' + msg.to + ')';
-    feedback.style.display = 'block';
-    if (!msg) feedback.href = '#';
-    feedback.addEventListener('click', function (e) {
-      if (FORM) { e.preventDefault(); openForm(); } else { showNote(); }
-    });
-  }
-
-  // The panel posts to the feedback form on this origin: the answers, up to three files, and the
-  // page's identity in five context fields. The form answers a stored submission with a page
-  // carrying #pp-feedback-thanks; anything else keeps the panel open with the reason.
-  // the team's list of everything the form has collected, beside the form, unless the site was
-  // published with "AllFeedbackLink" -> False
-  if (FORM && C.allFeedback !== false) document.getElementById('fb-all').href = FORM.replace(/\/Form$/, '/All');
-  else {
-    document.getElementById('fb-all').hidden = true;
-    document.getElementById('fb-mailsep').textContent = 'Or email ';
-  }
-  var MAX_FILES = 3, MAX_BYTES = 20 * 1000 * 1000,
-      overlay = document.getElementById('feedback-overlay'),
-      form = document.getElementById('feedback-form'),
-      text = document.getElementById('fb-feedback'),
-      email = document.getElementById('fb-email'),
-      drop = document.getElementById('fb-drop'),
-      picker = document.getElementById('fb-files'),
-      list = document.getElementById('fb-list'),
-      status = document.getElementById('fb-status'),
-      send = document.getElementById('fb-send'),
-      attached = [], closeTimer, signedInAs;
-  function say(message, isError) {
-    status.textContent = message || '';
-    status.className = isError ? 'error' : '';
-  }
-  function closeForm() {
-    clearTimeout(closeTimer);
-    overlay.hidden = true;
-    if (form.classList.contains('sent')) resetForm();
-  }
-  function resetForm() {
-    form.reset();
-    if (signedInAs) email.value = signedInAs;
-    form.classList.remove('sent');
-    attached = [];
-    renderFiles();
-    say('');
-    send.disabled = false;
-  }
-  function openForm() {
-    clearTimeout(closeTimer);
-    if (form.classList.contains('sent')) resetForm();
-    overlay.hidden = false;
-    text.focus();
-    prefillEmail();
-  }
-  // A reader signed in to the Wolfram Cloud finds the email field filled with their Wolfram ID:
-  // Me, beside the form, answers this site's pages with it (null when signed out). Asked once a
-  // page, and it never overwrites what the reader typed.
-  function prefillEmail() {
-    function fill() { if (signedInAs && !email.value) email.value = signedInAs; }
-    if (signedInAs !== undefined) { fill(); return; }
-    signedInAs = null;
-    fetch(FORM.replace(/\/Form$/, '/Me'), { credentials: 'same-origin', cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { signedInAs = j && typeof j.email === 'string' ? j.email : null; fill(); }, function () {});
-  }
-  function stamp() { return new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-'); }
-  function renderFiles() {
-    list.innerHTML = '';
-    attached.forEach(function (file, i) {
-      var li = document.createElement('li'), label = document.createElement('span'), remove = document.createElement('button');
-      if (/^image\//.test(file.type)) {
-        var img = document.createElement('img');
-        img.src = URL.createObjectURL(file);
-        img.alt = '';
-        li.appendChild(img);
-      }
-      label.className = 'name';
-      label.textContent = file.name;
-      li.title = file.name + ' (' + Math.max(1, Math.round(file.size / 1000)) + ' KB)';
-      remove.className = 'remove';
-      remove.type = 'button';
-      remove.setAttribute('aria-label', 'Remove ' + file.name);
-      remove.textContent = '\u00d7';
-      remove.addEventListener('click', function () { attached.splice(i, 1); renderFiles(); say(''); });
-      li.appendChild(label);
-      li.appendChild(remove);
-      list.appendChild(li);
-    });
-  }
-  function attach(files) {
-    var skipped = 0;
-    Array.prototype.forEach.call(files || [], function (file, i) {
-      if (attached.length >= MAX_FILES || file.size > MAX_BYTES) { skipped++; return; }
-      // a pasted screenshot arrives as "image.png"; give it a name that says what it is
-      if (/^image\.\w+$/.test(file.name)) {
-        file = new File([file], 'screenshot-' + stamp() + (i ? '-' + (i + 1) : '') + '.' + file.name.split('.').pop(), { type: file.type });
-      }
-      attached.push(file);
-    });
-    renderFiles();
-    say(skipped ? 'Up to three files of at most 20 MB each are attached; ' + skipped + ' left out.' : '', skipped > 0);
-  }
-  document.getElementById('fb-browse').addEventListener('click', function () { picker.click(); });
-  picker.addEventListener('change', function () { attach(picker.files); picker.value = ''; });
-  document.addEventListener('paste', function (e) {
-    var files = e.clipboardData && e.clipboardData.files;
-    if (overlay.hidden || !files || !files.length) return;
-    e.preventDefault();
-    attach(files);
-  });
-  ['dragenter', 'dragover'].forEach(function (type) {
-    form.addEventListener(type, function (e) {
-      if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0) {
-        e.preventDefault();
-        drop.classList.add('dragging');
-      }
-    });
-  });
-  form.addEventListener('dragleave', function (e) { if (!form.contains(e.relatedTarget)) drop.classList.remove('dragging'); });
-  form.addEventListener('drop', function (e) {
-    drop.classList.remove('dragging');
-    if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); attach(e.dataTransfer.files); }
-  });
-  var failText = msg ? 'Sorry, that did not go through. Please try again, or email ' + msg.to + '.'
-                     : 'Sorry, that did not go through. Please try again.';
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    if (!text.value.trim()) { say('Please say what is wrong, unclear or missing.', true); text.focus(); return; }
-    if (email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
-      say('That email address does not look right.', true); email.focus(); return;
-    }
-    var data = new FormData(form);
-    attached.forEach(function (file, i) { data.append('Attachment' + (i + 1), file, file.name); });
-    // the form receives each file without its name, so the names travel alongside
-    data.append('AttachmentNames', attached.map(function (file) { return file.name; }).join('\n'));
-    data.append('Page', id);
-    data.append('Title', info.title);
-    data.append('Link', link);
-    data.append('View', viewLabel);
-    data.append('Notebook', nbURL);
-    send.disabled = true;
-    say('Sending\u2026');
-    fetch(FORM, { method: 'POST', body: data, credentials: 'same-origin' })
-      .then(function (r) { return r.text(); })
-      .then(function (body) {
-        if (body.indexOf('id="pp-feedback-thanks"') >= 0) {
-          form.classList.add('sent');
-          closeTimer = setTimeout(closeForm, 2500);
-        } else {
-          send.disabled = false;
-          say(body.indexOf('has-error') >= 0
-            ? 'The form could not read one of the fields; please check the email address.'
-            : failText, true);
-        }
-      }, function () {
-        send.disabled = false;
-        say(failText, true);
-      });
-  });
-  document.getElementById('feedback-dismiss').addEventListener('click', closeForm);
-  overlay.addEventListener('click', function (e) { if (e.target === overlay) closeForm(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !overlay.hidden) closeForm(); });
+  mountPacletShell(document.getElementById('pagetools'), { pageLink: link, notebookURL: nbURL });
 
   // ---- the notebook ------------------------------------------------------------------------------
   function hydrate() {
@@ -704,7 +377,7 @@
   }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href]');
-    if (!a || a.closest('#pagetools, #feedback-note, #feedback-overlay')) return;
+    if (!a || a.closest('#pagetools, .pp-fb-note, .pp-fb-overlay')) return;
     var href = a.href, target;
     if (site) {
       target = site.pageID(href);

@@ -95,7 +95,8 @@ a { text-decoration: none; color: inherit; }
 .pp-theme-btn svg { width: 16px; height: 16px; display: block; }
 .pp-theme-btn .pp-sun, :root[data-theme="dark"] .pp-theme-btn .pp-moon { display: none; }
 :root[data-theme="dark"] .pp-theme-btn .pp-sun { display: block; }
-.pp-layout-controls + .pp-theme-btn { margin-left: 6px; }
+.pp-copy-link { margin-left: 4px; }
+.pp-copy-link + .pp-theme-btn { margin-left: 6px; }
 .pp-theme-btn + #resourcelink { margin-left: 10px; }
 .no-filter .pp-theme-btn { margin-left: 6px; }
 body.pp-hide-left #side, body.pp-hide-left #splitL { display: none !important; }
@@ -186,65 +187,6 @@ body.pp-fullscreen .pp-full-exit { display: inline-flex; }
 
 /* right: symbols */
 #side-right a.sym { color: var(--pp-link); }
-/* a rail that can show the A-Z index keeps its heading, with the index's switch, above the list;
-   off, the index's controls are hidden and the list holds every symbol */
-#side-right.indexable { display: flex; flex-direction: column; padding: 0; overflow: hidden; container-type: inline-size; }
-#side-right [hidden] { display: none; }
-#side-right.indexable:not(.indexed) .symbol-browse, #side-right.indexable:not(.indexed) .symbol-count,
-#side-right.indexable:not(.indexed) .symbol-more { display: none !important; }
-.symbol-index { flex: none; padding: 12px; border-bottom: 1px solid var(--pp-index-line); }
-.symbol-heading { display: flex; align-items: center; gap: 6px; }
-.symbol-heading h2 { margin: 0 auto 0 0; font-size: 16px; font-weight: 600; }
-.symbol-total, .symbol-count { color: var(--pp-count); font-size: 13px; font-variant-numeric: tabular-nums; }
-.symbol-index-toggle {
-  font: inherit; font-size: 12px; font-weight: 600; line-height: 1.2; padding: 2px 7px; cursor: pointer;
-  color: var(--pp-link); background: var(--pp-ctl-bg); border: 1px solid var(--pp-ctl-line); border-radius: 3px;
-}
-.symbol-index-toggle:hover { background: var(--pp-ctl-hover); }
-.symbol-index-toggle[aria-pressed="true"] { background: var(--pp-active-bg); color: var(--pp-active-fg); border-color: currentColor; }
-.symbol-count { margin-top: 6px; overflow-wrap: anywhere; }
-.symbol-letters { display: grid; grid-template-columns: repeat(auto-fit, minmax(26px, 1fr)); gap: 2px; margin-top: 8px; }
-.symbol-letters button, .symbol-more, .symbol-index select {
-  font: inherit; color: var(--pp-link); border: 1px solid var(--pp-ctl-line); border-radius: 3px; background: var(--pp-ctl-bg);
-}
-.symbol-letters button { min-width: 0; padding: 3px 0; font-size: 13px; cursor: pointer; }
-.symbol-letters button[value="All"] { grid-column: span 2; }
-.symbol-letters button:disabled { border-color: transparent; background: transparent; color: var(--pp-ctl-disabled); cursor: default; }
-.symbol-letters button[aria-pressed="true"] { background: var(--pp-active-bg); color: var(--pp-active-fg); border-color: currentColor; font-weight: 600; }
-.symbol-letters button:enabled:hover, .symbol-more:hover { background: var(--pp-ctl-hover); }
-.symbol-index label { display: block; margin-top: 7px; font-size: 13px; font-weight: 600; }
-.symbol-select { display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: center; margin-top: 2px; font-size: 13px; }
-.symbol-index select {
-  grid-area: 1 / 1 / 2 / -1; align-self: stretch; width: 100%; min-width: 0; margin: 0;
-  padding: 5px 8px; padding-inline-end: 30px; font-weight: 400; color: inherit; -webkit-appearance: none; appearance: none;
-}
-/* Keep the native picker and its focus ring. A long symbol name can wrap before the arrow. */
-.symbol-selection {
-  grid-area: 1 / 1 / 2 / -1; align-self: stretch; display: flex; align-items: center; min-width: 0;
-  margin: 1px; padding: 4px 7px; padding-inline-end: 29px; background: var(--pp-ctl-bg); border-radius: 2px;
-  overflow-wrap: anywhere; pointer-events: none;
-}
-.symbol-select::after {
-  content: ''; grid-area: 1 / 2; justify-self: center; width: 10px; height: 6px; background: currentColor;
-  clip-path: polygon(0 18%,12% 0,50% 65%,88% 0,100% 18%,50% 100%); pointer-events: none;
-}
-@media (forced-colors: active) {
-  .symbol-select::after { background: ButtonText; forced-color-adjust: none; }
-}
-.symbol-index .symbol-letter-picker { display: none; }
-.symbol-browse:has(.symbol-letters > :nth-child(36)) .symbol-letters { display: none; }
-.symbol-browse:has(.symbol-letters > :nth-child(36)) .symbol-letter-picker { display: block; }
-.indexable .symbol-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 3px 0 12px; }
-.symbol-more { display: block; margin: 6px auto; padding: 5px 12px; font-size: 13px; cursor: pointer; }
-@container (max-width: 196px) {
-  .symbol-letters { display: none; }
-  .symbol-index .symbol-letter-picker { display: block; }
-}
-@media (max-width: 900px), (max-height: 540px), (pointer: coarse) {
-  .symbol-letters { display: none; }
-  .symbol-index .symbol-letter-picker { display: block; }
-}
-
 /* collapsible guides */
 #side details { margin: 0; }
 #side summary { list-style: none; cursor: pointer; position: relative; }
@@ -301,8 +243,6 @@ body.pp-fullscreen .pp-full-exit { display: inline-flex; }
 @media (pointer: coarse) {
   #side a, #side-right a { padding-top: 7px; padding-bottom: 7px; }
   #side summary { padding-top: 7px; padding-bottom: 7px; }
-  .symbol-select { font-size: 16px; }
-  .symbol-index select, .symbol-more { min-height: 44px; font-size: 16px; }
 }
 
 /* ---- rail splitters ---------------------------------------------------------------------

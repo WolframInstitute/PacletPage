@@ -176,7 +176,7 @@ fullExitXML[controls_List, mode_String] := If[ MemberQ[controls, "Fullscreen"],
 
 filterInputXML[filter_String, mode_String] := If[ mode === "HTML",
     XMLElement["input", {
-        "id" -> "q", "type" -> "search", "autocomplete" -> "off", "spellcheck" -> "false",
+        "id" -> "q", "class" -> "pp-filter", "type" -> "search", "autocomplete" -> "off", "spellcheck" -> "false",
         "enterkeyhint" -> "go",
         "placeholder" -> "Filter guides, tutorials and symbols  (/)",
         "title" -> "Type to filter; Enter opens the best match; Esc clears",
@@ -198,7 +198,7 @@ splitterXML[side_String, mode_String] := With[
     {isLeft = (side === "Left")},
     XMLElement["div", Join[
         If[mode === "HTML",
-            {"class" -> "splitter", "id" -> If[isLeft, "splitL", "splitR"]},
+            {"class" -> If[isLeft, "splitter pp-split pp-split-left", "splitter pp-split pp-split-right"], "id" -> If[isLeft, "splitL", "splitR"]},
             {"class" -> If[isLeft, "pp-split pp-split-left", "pp-split pp-split-right"]}
         ],
         {
@@ -573,7 +573,7 @@ htmlSymbolsRailParts[catalog_Association, cfg_Association] := Module[
     railClass = StringRiffle[Join[If[indexable, {"indexable"}, {}], If[indexed, {"indexed"}, {}]], " "];
     railEl = XMLElement["nav", DeleteCases[{
         "id" -> "side-right",
-        If[railClass =!= "", "class" -> railClass, Nothing],
+        "class" -> StringTrim["pp-side-right " <> railClass],
         "data-batch-size" -> IntegerString[batchSize],
         "aria-label" -> "Symbols"
     }, Nothing], {
@@ -664,12 +664,13 @@ headerXML[catalog_Association, cfg_Association, layoutEl_] := Module[
         If[subtitle =!= "", XMLElement["span", {"class" -> pfx <> "sub"}, {subtitle}], Nothing]
     }, Nothing];
     If[ mode === "HTML",
-        XMLElement["header", {"id" -> "hdr"}, DeleteCases[{
+        XMLElement["header", {"id" -> "hdr", "class" -> "pp-hdr"}, DeleteCases[{
             XMLElement["button", {"id" -> "navToggle", "type" -> "button", "aria-label" -> "Guides and tutorials", "aria-controls" -> "side", "aria-expanded" -> "false"}, {"\:2630"}],
             XMLElement["a", {"class" -> "brand", "id" -> "homelink", "href" -> "#"}, brandKids],
             If[TrueQ[Lookup[cfg, "ShowFilter", True]], filterInputXML["", "HTML"], Nothing],
             XMLElement["button", {"id" -> "symToggle", "type" -> "button", "aria-label" -> "Symbols", "aria-controls" -> "side-right", "aria-expanded" -> "false"}, {"\:22ee"}],
             layoutEl,
+            copyLinkButtonXML[],
             themeButtonXML[Lookup[cfg, "Theme", "off"]],
             resourceLinkXML[Lookup[cfg, "Resource", ""], Lookup[cfg, "ResourceLabel", "Resource page"], "HTML"]
         }, Nothing]],
@@ -736,12 +737,12 @@ shellXML[catalog_Association, cfg_Association] := Module[
         With[{symParts = htmlSymbolsRailParts[catalog, cfg]},
             DeleteCases[{
                 headerXML[catalog, cfg, layoutEl],
-                XMLElement["div", {"id" -> "main"}, {
+                XMLElement["div", {"id" -> "main", "class" -> "pp-main"}, {
                     XMLElement["div", {"id" -> "scrim"}, {}],
                     symParts["Rail"],
-                    XMLElement["nav", {"id" -> "side", "aria-label" -> "Guides and tutorials"}, leftItems],
+                    XMLElement["nav", {"id" -> "side", "class" -> "pp-side", "aria-label" -> "Guides and tutorials"}, leftItems],
                     splitterXML["Left", "HTML"],
-                    XMLElement["div", {"id" -> "content"}, {
+                    XMLElement["div", {"id" -> "content", "class" -> "pp-content"}, {
                         XMLElement["div", {"id" -> "loading"}, {"Loading..."}],
                         XMLElement["iframe", {"id" -> "frame", "title" -> "documentation"}, {}]
                     }],

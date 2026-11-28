@@ -12,4 +12,6 @@ pages = AssociationMap[Function[id, With[{name = StringDrop[id, 4]}, <|
     "Guides" -> {}, "HTML" -> "./" <> id <> ".html", "Notebook" -> "./" <> id <> ".nb"|>]], "ref/" <> # & /@ names];
 catalog = <|"Name" -> "Test/Index", "Kind" -> "Local", "Title" -> "Index", "RootGuide" -> "guide/Home",
     "Resource" -> "./home.html", "DocBase" -> "./", "Pages" -> pages|>;
-WriteString["stdout", PacletPageFiles[catalog]["index.html"]];
+files = PacletPageFiles[catalog, "SiteURL" -> "https://pacletpage.test/", "FeedbackURL" -> "/feedback/Form",
+    "FeedbackThanks" -> "Our team received your report.", "FeedbackEmail" -> "docs@example.org"];
+WriteString["stdout", ExportString[files, "RawJSON"]];

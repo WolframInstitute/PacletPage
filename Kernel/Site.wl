@@ -312,7 +312,7 @@ PacletPageFiles::symbolindex = "`1` is not a SymbolIndex setting; use Automatic,
 PacletPageFiles[catalog_, opts : OptionsPattern[]] /; ! catalogQ[catalog] := (Message[PacletPageFiles::catalog, catalog]; $Failed);
 
 PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
-    {catalog, title, subtitle, accent, home, mail, controls, theme, index, prefix, notebooks, routes, kind, page, shellConfig, pageConfig, css},
+    {catalog, title, subtitle, accent, home, mail, controls, theme, index, prefix, notebooks, routes, kind, page, shellConfig, pageConfig, css, shellCSS, shellJS},
     (* the definition notebook is a page of the site unless "DefinitionPage" -> False *)
     catalog = If[ TrueQ[OptionValue["DefinitionPage"]], site, MapAt[KeySelect[! StringStartsQ[#, "resource/"] &], site, Key["Pages"]]];
     title = Replace[OptionValue["Title"], Automatic -> catalog["Title"]];
@@ -389,6 +389,8 @@ PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
         ":root { --pp-accent: " <> accent <> "; --pp-active-bg: " <> cssTintHex[accent, 0.92] <>
         "; --pp-active-fg: " <> accent <> "; --pp-dark-active-bg: " <> cssMixHex[accent, "#1e2023", 0.78] <>
         "; --pp-dark-active-fg: " <> cssMixHex[accent, "#ffffff", 0.35] <> "; }", 1];
+    shellCSS = readAsset["shell.css"];
+    shellJS = readAsset["shell.js"];
     <|
         "index.html" -> fillTemplate[readAsset["site.html"], <|
             "title" -> esc[title],
@@ -398,7 +400,7 @@ PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
                 Pick[{"no-filter", "no-symbols", "no-resource-link"}, ! TrueQ[OptionValue[#]] & /@ {"Filter", "SymbolsRail", "ResourceLink"}],
                 If[TrueQ[OptionValue["Footer"]], {"with-footer"}, {}]
             ], " "],
-            "css" -> css,
+            "css" -> StringJoin[shellCSS, "\n", css],
             "body" -> xmlToHTML[shellXML[catalog, <|
                 "Mode" -> "HTML",
                 "Name" -> catalog["Name"],
@@ -424,12 +426,14 @@ PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
                 "GuidesHeading" -> False
             |>]],
             "config" -> toJSON[shellConfig],
-            "js" -> StringJoin[readAsset["shell.js"], "\n", readAsset["site.js"]]
+            "js" -> StringJoin[shellJS, "\n", readAsset["site.js"]]
         |>],
         "page.html" -> fillTemplate[readAsset["page.html"], <|
             "title" -> esc[title],
             "head" -> themeHeadScript[theme],
             "accent" -> accent,
+            "shellCSS" -> shellCSS,
+            "shellJS" -> shellJS,
             "config" -> toJSON[pageConfig]
         |>]
     |>

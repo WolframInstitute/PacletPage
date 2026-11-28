@@ -428,7 +428,7 @@ VerificationTest[
         |>];
         forbidden = Cases[expr, XMLElement["script" | "select" | "option" | "template" | "noscript", _, _], Infinity];
         {
-            StringContainsQ[html, "id=\"side-right\" class=\"indexable indexed\""],
+            StringContainsQ[html, "id=\"side-right\" class=\"pp-side-right indexable indexed\""],
             StringContainsQ[html, "value=\"All\" aria-label=\"Show all symbols\" aria-pressed=\"true\""],
             StringContainsQ[html, "id=\"toggleSideR\""],
             StringContainsQ[html, "id=\"splitR\""],
@@ -654,8 +654,8 @@ VerificationTest[
         }
     ],
     {
-        {" class=\"indexable\" data-batch-size=\"45\" aria-label=\"Symbols\"", True, 31, True},
-        {" class=\"indexable indexed\" data-batch-size=\"45\" aria-label=\"Symbols\"", True, True},
+        {" class=\"pp-side-right indexable\" data-batch-size=\"45\" aria-label=\"Symbols\"", True, 31, True},
+        {" class=\"pp-side-right indexable indexed\" data-batch-size=\"45\" aria-label=\"Symbols\"", True, True},
         {True, True, 31},
         {True, True},
         True
@@ -828,8 +828,8 @@ VerificationTest[
 ]
 
 VerificationTest[
-    StringCases[PacletPageFiles[repositoryCatalog, "Accent" -> RGBColor[0, 0.5, 0]]["index.html"], "--pp-accent: " ~~ Shortest[__] ~~ ";"],
-    {"--pp-accent: #008000;"},
+    StringCases[PacletPageFiles[repositoryCatalog, "Accent" -> RGBColor[0, 0.5, 0]]["index.html"], ":root { --pp-accent: " ~~ Shortest[__] ~~ ";"],
+    {":root { --pp-accent: #008000;"},
     TestID -> "Site: the accent color replaces the stylesheet's own"
 ]
 

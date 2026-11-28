@@ -25,6 +25,11 @@
       var filter = document.getElementById('q');
       if (filter && filter === document.activeElement && matchMedia('(max-width: 900px)').matches) filter.blur();
     },
+    getPageUrl: function (id) {
+      var url = new URL(location.href);
+      url.hash = id || '';
+      return url.href;
+    },
     getState: function (key, fallback) {
       try {
         if (key === 'symbolIndex') return localStorage.getItem(indexKey) || fallback;
@@ -144,7 +149,7 @@
       if (!d.__ppEsc) {
         d.__ppEsc = 1;
         d.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape' && document.body.classList.contains('pp-fullscreen')) document.getElementById('ppFullExit').click();
+          if (!e.defaultPrevented && e.key === 'Escape' && document.body.classList.contains('pp-fullscreen')) document.getElementById('ppFullExit').click();
         });
       }
       var as = d.querySelectorAll('a[href]');
@@ -246,7 +251,7 @@
       if (d && !d.__ppEsc) {
         d.__ppEsc = 1;
         d.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape' && document.body.classList.contains('pp-fullscreen')) document.getElementById('ppFullExit').click();
+          if (!e.defaultPrevented && e.key === 'Escape' && document.body.classList.contains('pp-fullscreen')) document.getElementById('ppFullExit').click();
         });
       }
     } catch (e) {}

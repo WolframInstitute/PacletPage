@@ -79,21 +79,21 @@ function checkRail() {
 }
 
 // Generate the published markup, configuration and inline module together.
-const html = execFileSync(process.env.WOLFRAMSCRIPT || 'wolframscript', ['-f', 'Tests/symbol-index-fixture.wls'], {
+const files = JSON.parse(execFileSync(process.env.WOLFRAMSCRIPT || 'wolframscript', ['-f', 'Tests/symbol-index-fixture.wls'], {
   cwd: path.join(__dirname, '..'), encoding: 'utf8'
-});
+}));
 
 for (const width of [1200, 700]) {
   test('Alphabetical navigation at ' + width + ' pixels', async () => {
     const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
     try {
       const page = await browser.newPage({ viewport: { width, height: 850 } });
-      await page.route('http://pacletpage.test/**', route => route.fulfill({ contentType: 'text/html',
-        body: new URL(route.request().url()).pathname === '/' ? html : '<title>Reference page</title>' }));
+      await page.route('https://pacletpage.test/**', route => route.fulfill({ contentType: 'text/html',
+        body: new URL(route.request().url()).pathname === '/' ? files['index.html'] : '<title>Reference page</title>' }));
       await page.addInitScript(() => {
         if (!localStorage.getItem('pp-rails:/')) localStorage.setItem('pp-rails:/', '{"side":510}');
       });
-      await page.goto('http://pacletpage.test/#ref/AzureTail');
+      await page.goto('https://pacletpage.test/#ref/AzureTail');
       await page.waitForFunction(() => !!window.ppSite);
       await page.addStyleTag({ content: '* { transition: none !important; }' });
       if (width === 1200) {
@@ -113,3 +113,44 @@ for (const width of [1200, 700]) {
     } finally { await browser.close(); }
   });
 }
+
+test('The published notebook posts page context and attachments with the shared feedback form', async () => {
+  const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
+  try {
+    const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+    const tab = await context.newPage();
+    let submission;
+    await tab.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.host !== 'pacletpage.test') return route.abort();
+      if (url.pathname === '/feedback/Me') return route.fulfill({ json: { email: 'reader@example.org' } });
+      if (url.pathname === '/feedback/Form') {
+        const request = route.request();
+        submission = await new Response(request.postDataBuffer(), { headers: request.headers() }).formData();
+        return route.fulfill({ body: '<div id="pp-feedback-thanks"></div>' });
+      }
+      return route.fulfill({ contentType: 'text/html', body: files[url.pathname === '/' ? 'index.html' : url.pathname.slice(1)] || '<div>Notebook</div>' });
+    });
+    await tab.goto('https://pacletpage.test/#ref/AzureTail');
+    await tab.getByRole('button', { name: 'Copy link to this page' }).click();
+    assert.equal(await tab.evaluate(() => navigator.clipboard.readText()), tab.url());
+    const frame = tab.frameLocator('#frame');
+    await tab.locator('#toggleFull').click();
+    const tool = frame.getByRole('link', { name: 'Feedback', exact: true });
+    await tool.click();
+    const dialog = frame.getByRole('dialog');
+    await tab.frames().find(f => f.url().includes('/page.html?')).waitForFunction(() =>
+      document.querySelector('.pp-fb-form input[name="Email"]')?.value === 'reader@example.org');
+    assert.equal(await dialog.getByRole('link', { name: 'All feedback' }).getAttribute('href'), '/feedback/All');
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    assert.equal(await dialog.isVisible(), false);
+    await tool.click();
+    await dialog.getByLabel('What is wrong, unclear or missing?').fill('Please clarify the example.');
+    await dialog.locator('[type="file"]').setInputFiles({ name: 'example.txt', mimeType: 'text/plain', buffer: Buffer.from('example') });
+    await dialog.getByRole('button', { name: 'Send feedback' }).click();
+    await dialog.getByText('Our team received your report.').waitFor();
+    assert.deepEqual(['Page', 'Title', 'Link', 'View', 'Notebook', 'AttachmentNames'].map(key => submission.get(key)),
+      ['ref/AzureTail', 'AzureTail', tab.url(), 'built page', 'ref/AzureTail.nb', 'example.txt']);
+    assert.equal(await submission.get('Attachment1').text(), 'example');
+  } finally { await browser.close(); }
+});

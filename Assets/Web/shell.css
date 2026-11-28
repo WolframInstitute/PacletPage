@@ -46,7 +46,7 @@
   font-family: var(--pp-font); color: var(--pp-ink); background: var(--pp-bg);
 }
 .pp-shell *, .pp-shell *::before, .pp-shell *::after { box-sizing: border-box; }
-.pp-shell [hidden] { display: none !important; }
+.pp-shell [hidden], .pp-site #side-right [hidden] { display: none !important; }
 
 /* header */
 .pp-shell .pp-hdr {
@@ -92,10 +92,10 @@
 .pp-shell .pp-theme-btn .pp-sun, :root[data-theme="dark"] .pp-shell .pp-theme-btn .pp-moon { display: none; }
 :root[data-theme="dark"] .pp-shell .pp-theme-btn .pp-sun { display: block; }
 /* the Copy link button: a chain link, a check mark for a moment once the address is copied */
-.pp-shell .pp-copy-link .pp-check-icon, .pp-shell .pp-copy-link.copied .pp-link-icon { display: none; }
-.pp-shell .pp-copy-link.copied .pp-check-icon { display: block; }
-.pp-shell .pp-copy-link.copied { color: #8fd694; border-color: rgba(143, 214, 148, .5); }
-.pp-shell .pp-copy-link svg { width: 16px; height: 16px; }
+:is(.pp-shell, .pp-site) .pp-copy-link .pp-check-icon, :is(.pp-shell, .pp-site) .pp-copy-link.copied .pp-link-icon { display: none; }
+:is(.pp-shell, .pp-site) .pp-copy-link.copied .pp-check-icon { display: block; }
+:is(.pp-shell, .pp-site) .pp-copy-link.copied { color: #8fd694; border-color: rgba(143, 214, 148, .5); }
+:is(.pp-shell, .pp-site) .pp-copy-link svg { width: 16px; height: 16px; }
 .pp-shell .pp-full-exit {
   display: none; position: sticky; order: -1; align-self: flex-end; flex-shrink: 0;
   top: calc(var(--pp-sticky-top) + 10px); margin: 10px var(--pp-full-exit-right) -40px 0; z-index: 30;
@@ -187,56 +187,56 @@
 
 /* the symbols rail's A-Z index: its heading with the index's switch above the list; off, the
    index's controls are hidden and the list holds every symbol */
-.pp-shell .pp-side-right.indexable { display: flex; flex-direction: column; padding: 0; overflow: hidden; container-type: inline-size; }
-.pp-shell .pp-side-right.indexable:not(.indexed) .symbol-browse, .pp-shell .pp-side-right.indexable:not(.indexed) .symbol-count,
-.pp-shell .pp-side-right.indexable:not(.indexed) .symbol-more { display: none !important; }
-.pp-shell .symbol-index { flex: none; padding: 12px; border-bottom: 1px solid var(--pp-index-line); }
-.pp-shell .symbol-heading { display: flex; align-items: center; gap: 6px; }
-.pp-shell .symbol-heading h2 { margin: 0 auto 0 0; font-size: 16px; font-weight: 600; }
-.pp-shell .symbol-total, .pp-shell .symbol-count { color: var(--pp-count); font-size: 13px; font-variant-numeric: tabular-nums; }
-.pp-shell .symbol-index-toggle {
+:is(.pp-shell, .pp-site) :is(.pp-side-right, #side-right).indexable { display: flex; flex-direction: column; padding: 0; overflow: hidden; container-type: inline-size; }
+:is(.pp-shell, .pp-site) :is(.pp-side-right, #side-right).indexable:not(.indexed) .symbol-browse, :is(.pp-shell, .pp-site) :is(.pp-side-right, #side-right).indexable:not(.indexed) .symbol-count,
+:is(.pp-shell, .pp-site) :is(.pp-side-right, #side-right).indexable:not(.indexed) .symbol-more { display: none !important; }
+:is(.pp-shell, .pp-site) .symbol-index { flex: none; padding: 12px; border-bottom: 1px solid var(--pp-index-line); }
+:is(.pp-shell, .pp-site) .symbol-heading { display: flex; align-items: center; gap: 6px; }
+:is(.pp-shell, .pp-site) .symbol-heading h2 { margin: 0 auto 0 0; font-size: 16px; font-weight: 600; }
+:is(.pp-shell, .pp-site) .symbol-total, :is(.pp-shell, .pp-site) .symbol-count { color: var(--pp-count); font-size: 13px; font-variant-numeric: tabular-nums; }
+:is(.pp-shell, .pp-site) .symbol-index-toggle {
   font: inherit; font-size: 12px; font-weight: 600; line-height: 1.2; padding: 2px 7px; cursor: pointer;
   color: var(--pp-link); background: var(--pp-ctl-bg); border: 1px solid var(--pp-ctl-line); border-radius: 3px;
 }
-.pp-shell .symbol-index-toggle:hover { background: var(--pp-ctl-hover); }
-.pp-shell .symbol-index-toggle[aria-pressed="true"] { background: var(--pp-active-bg); color: var(--pp-active-fg); border-color: currentColor; }
-.pp-shell .symbol-count { margin-top: 6px; overflow-wrap: anywhere; }
-.pp-shell .symbol-letters { display: grid; grid-template-columns: repeat(auto-fit, minmax(26px, 1fr)); gap: 2px; margin-top: 8px; }
-.pp-shell .symbol-letters button, .pp-shell .symbol-more, .pp-shell .symbol-index select {
+:is(.pp-shell, .pp-site) .symbol-index-toggle:hover { background: var(--pp-ctl-hover); }
+:is(.pp-shell, .pp-site) .symbol-index-toggle[aria-pressed="true"] { background: var(--pp-active-bg); color: var(--pp-active-fg); border-color: currentColor; }
+:is(.pp-shell, .pp-site) .symbol-count { margin-top: 6px; overflow-wrap: anywhere; }
+:is(.pp-shell, .pp-site) .symbol-letters { display: grid; grid-template-columns: repeat(auto-fit, minmax(26px, 1fr)); gap: 2px; margin-top: 8px; }
+:is(.pp-shell, .pp-site) .symbol-letters button, :is(.pp-shell, .pp-site) .symbol-more, :is(.pp-shell, .pp-site) .symbol-index select {
   font: inherit; color: var(--pp-link); border: 1px solid var(--pp-ctl-line); border-radius: 3px; background: var(--pp-ctl-bg);
 }
-.pp-shell .symbol-letters button { min-width: 0; padding: 3px 0; font-size: 13px; cursor: pointer; }
-.pp-shell .symbol-letters button[value="All"] { grid-column: span 2; }
-.pp-shell .symbol-letters button:disabled { border-color: transparent; background: transparent; color: var(--pp-ctl-disabled); cursor: default; }
-.pp-shell .symbol-letters button[aria-pressed="true"] { background: var(--pp-active-bg); color: var(--pp-active-fg); border-color: currentColor; font-weight: 600; }
-.pp-shell .symbol-letters button:enabled:hover, .pp-shell .symbol-more:hover { background: var(--pp-ctl-hover); }
-.pp-shell .symbol-index label { display: block; margin-top: 7px; font-size: 13px; font-weight: 600; }
-.pp-shell .symbol-select { display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: center; margin-top: 2px; font-size: 13px; }
-.pp-shell .symbol-index select {
+:is(.pp-shell, .pp-site) .symbol-letters button { min-width: 0; padding: 3px 0; font-size: 13px; cursor: pointer; }
+:is(.pp-shell, .pp-site) .symbol-letters button[value="All"] { grid-column: span 2; }
+:is(.pp-shell, .pp-site) .symbol-letters button:disabled { border-color: transparent; background: transparent; color: var(--pp-ctl-disabled); cursor: default; }
+:is(.pp-shell, .pp-site) .symbol-letters button[aria-pressed="true"] { background: var(--pp-active-bg); color: var(--pp-active-fg); border-color: currentColor; font-weight: 600; }
+:is(.pp-shell, .pp-site) .symbol-letters button:enabled:hover, :is(.pp-shell, .pp-site) .symbol-more:hover { background: var(--pp-ctl-hover); }
+:is(.pp-shell, .pp-site) .symbol-index label { display: block; margin-top: 7px; font-size: 13px; font-weight: 600; }
+:is(.pp-shell, .pp-site) .symbol-select { display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: center; margin-top: 2px; font-size: 13px; }
+:is(.pp-shell, .pp-site) .symbol-index select {
   grid-area: 1 / 1 / 2 / -1; align-self: stretch; width: 100%; min-width: 0; margin: 0;
   padding: 5px 8px; padding-inline-end: 30px; font-weight: 400; color: inherit; -webkit-appearance: none; appearance: none;
 }
 /* the native picker keeps its focus ring; a long symbol name can wrap before the arrow */
-.pp-shell .symbol-selection {
+:is(.pp-shell, .pp-site) .symbol-selection {
   grid-area: 1 / 1 / 2 / -1; align-self: stretch; display: flex; align-items: center; min-width: 0;
   margin: 1px; padding: 4px 7px; padding-inline-end: 29px; background: var(--pp-ctl-bg); border-radius: 2px;
   overflow-wrap: anywhere; pointer-events: none;
 }
-.pp-shell .symbol-select::after {
+:is(.pp-shell, .pp-site) .symbol-select::after {
   content: ''; grid-area: 1 / 2; justify-self: center; width: 10px; height: 6px; background: currentColor;
   clip-path: polygon(0 18%, 12% 0, 50% 65%, 88% 0, 100% 18%, 50% 100%); pointer-events: none;
 }
 @media (forced-colors: active) {
-  .pp-shell .symbol-select::after { background: ButtonText; forced-color-adjust: none; }
+  :is(.pp-shell, .pp-site) .symbol-select::after { background: ButtonText; forced-color-adjust: none; }
 }
-.pp-shell .symbol-index .symbol-letter-picker { display: none; }
-.pp-shell .symbol-browse:has(.symbol-letters > :nth-child(36)) .symbol-letters { display: none; }
-.pp-shell .symbol-browse:has(.symbol-letters > :nth-child(36)) .symbol-letter-picker { display: block; }
-.pp-shell .indexable .symbol-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 3px 0 12px; }
-.pp-shell .symbol-more { display: block; margin: 6px auto; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+:is(.pp-shell, .pp-site) .symbol-index .symbol-letter-picker { display: none; }
+:is(.pp-shell, .pp-site) .symbol-browse:has(.symbol-letters > :nth-child(36)) .symbol-letters { display: none; }
+:is(.pp-shell, .pp-site) .symbol-browse:has(.symbol-letters > :nth-child(36)) .symbol-letter-picker { display: block; }
+:is(.pp-shell, .pp-site) .indexable .symbol-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 3px 0 12px; }
+:is(.pp-shell, .pp-site) .symbol-more { display: block; margin: 6px auto; padding: 5px 12px; font-size: 13px; cursor: pointer; }
 @container (max-width: 196px) {
-  .pp-shell .symbol-letters { display: none; }
-  .pp-shell .symbol-index .symbol-letter-picker { display: block; }
+  :is(.pp-shell, .pp-site) .symbol-letters { display: none; }
+  :is(.pp-shell, .pp-site) .symbol-index .symbol-letter-picker { display: block; }
 }
 
 /* footer */
@@ -339,8 +339,8 @@
   .pp-shell .pp-meta, .pp-shell .pp-sub { display: none; }
 }
 @media (max-width: 900px), (max-height: 540px), (pointer: coarse) {
-  .pp-shell .symbol-letters { display: none; }
-  .pp-shell .symbol-index .symbol-letter-picker { display: block; }
+  :is(.pp-shell, .pp-site) .symbol-letters { display: none; }
+  :is(.pp-shell, .pp-site) .symbol-index .symbol-letter-picker { display: block; }
 }
 @media (max-width: 640px) {
   .pp-fb-overlay { padding: 0; }
@@ -349,6 +349,6 @@
 @media (pointer: coarse) {
   .pp-shell .pp-side a, .pp-shell .pp-side-right a { padding-top: 7px; padding-bottom: 7px; }
   .pp-shell .pp-side summary { padding-top: 7px; padding-bottom: 7px; }
-  .pp-shell .symbol-select { font-size: 16px; }
-  .pp-shell .symbol-index select, .pp-shell .symbol-more { min-height: 44px; font-size: 16px; }
+  :is(.pp-shell, .pp-site) .symbol-select { font-size: 16px; }
+  :is(.pp-shell, .pp-site) .symbol-index select, :is(.pp-shell, .pp-site) .symbol-more { min-height: 44px; font-size: 16px; }
 }
