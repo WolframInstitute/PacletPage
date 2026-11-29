@@ -129,14 +129,18 @@ layoutControlsXML[controls_List, hasLeft_, hasSymbols_, cfg_, standalone_ : Fals
     ], layoutButtonXML[$layoutControlSpecs[#], cfg] & /@ active]
 ];
 
-(* The header's switch between the light theme and the dark one: a moon while the site is light, a
-   sun while it is dark; the stylesheet shows the one for the theme the page has, and the shell's
-   script keeps aria-pressed. None for a site with "DarkMode" -> False. *)
+(* The theme switch shows the site's selected mode, or the other theme in a host with a
+   binary switch. A site with "DarkMode" -> False leaves the switch out. *)
 themeButtonXML["off", _] := Nothing;
 themeButtonXML[_, cfg_] := XMLElement["button", {
     shellID[cfg, "themeToggle"], "class" -> "pp-theme-btn", "type" -> "button",
     "aria-label" -> "Dark mode", "title" -> "Dark mode", "aria-pressed" -> "false"
 }, {
+    XMLElement["svg", {"class" -> "pp-auto", "aria-hidden" -> "true", "viewBox" -> "0 0 20 20", "fill" -> "none", "stroke" -> "currentColor",
+        "stroke-width" -> "1.5"}, {
+        XMLElement["circle", {"cx" -> "10", "cy" -> "10", "r" -> "6.5"}, {}],
+        XMLElement["path", {"d" -> "M10 3.5a6.5 6.5 0 0 0 0 13z", "fill" -> "currentColor"}, {}]
+    }],
     XMLElement["svg", {"class" -> "pp-moon", "aria-hidden" -> "true", "viewBox" -> "0 0 20 20", "fill" -> "none", "stroke" -> "currentColor",
         "stroke-width" -> "1.5", "stroke-linecap" -> "round", "stroke-linejoin" -> "round"},
         {XMLElement["path", {"d" -> "M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5z"}, {}]}],

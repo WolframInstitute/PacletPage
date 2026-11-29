@@ -22,11 +22,7 @@
   var pageTools, changeView;
   var mountOptions = {
     onToggleView: function (detail) { if (changeView) changeView(detail); },
-    onThemeChange: function (theme) {
-      try { localStorage.setItem('pp-theme', theme); } catch (e) {}
-      document.documentElement.setAttribute('data-theme', theme);
-      syncTheme();
-    },
+    onThemeChange: window.ppSetTheme,
     onNavigate: function (_, link) {
       load(link.dataset.id, true, link);
       var filter = document.getElementById('q');
@@ -280,7 +276,6 @@
   function themeIsDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
   function syncTheme() {
     var dark = themeIsDark();
-    if (themeBtn) themeBtn.setAttribute('aria-pressed', String(dark));
     try {
       var d = frame.contentDocument, root = d && d.documentElement;
       if (!root) return;
@@ -299,11 +294,8 @@
     } catch (e) {}
   }
   if (themeBtn) {
-    window.addEventListener('storage', function (e) { if (e.key === 'pp-theme') syncTheme(); });
-    if (window.matchMedia) {
-      var themeQuery = matchMedia('(prefers-color-scheme: dark)');
-      if (themeQuery.addEventListener) themeQuery.addEventListener('change', syncTheme);
-    }
+    new MutationObserver(syncTheme).observe(document.documentElement,
+      { attributes: true, attributeFilter: ['data-theme'] });
     syncTheme();
   }
 

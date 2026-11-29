@@ -280,9 +280,10 @@ test('Cloud and embedded notebooks have equivalent chrome under default and conf
             function snapshot(node) {
               if (node.nodeType === Node.TEXT_NODE) return node.textContent;
               if (['SCRIPT', 'NOSCRIPT', 'TEMPLATE'].includes(node.tagName)) return null;
-              // Navigation destinations and generated id references belong to the containing document.
+              // Destinations, generated id references and the host's theme choice belong to each document.
+              const themeState = node.matches('.pp-theme-btn') ? ['aria-label', 'aria-pressed'] : [];
               const attrs = Object.fromEntries(Array.from(node.attributes)
-                .filter(a => ['class','role','aria-label','aria-pressed','aria-expanded','aria-current','type','data-pp-tool','data-pp-layout','data-id','viewBox','d','value','disabled'].includes(a.name))
+                .filter(a => ['class','role','aria-label','aria-pressed','aria-expanded','aria-current','type','data-pp-tool','data-pp-layout','data-id','viewBox','d','value','disabled'].includes(a.name) && !themeState.includes(a.name))
                 .map(a => [a.name, a.value]));
               return [node.localName, attrs, Array.from(node.childNodes, snapshot).filter(x => x !== null)];
             }
@@ -313,5 +314,60 @@ test('Cloud and embedded notebooks have equivalent chrome under default and conf
       }
       await context.close();
     }
+  } finally { await browser.close(); }
+});
+
+
+test('Auto clears the published site theme override and follows system changes in the shell and frame', async () => {
+  const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
+  try {
+    const context = await browser.newContext({ colorScheme: 'light' });
+    const files = fixtures.defaults.site;
+    await context.route('**/*', route => {
+      const { hostname, pathname } = new URL(route.request().url());
+      if (hostname !== 'shell.test') return route.abort();
+      return route.fulfill({ contentType: 'text/html', body: files[pathname === '/page.html' ? 'page.html' : 'index.html'] });
+    });
+    const tab = await context.newPage();
+    const url = 'https://shell.test/site#ref/Alpha';
+    await tab.goto(url);
+    const theme = tab.locator('.pp-theme-btn');
+    const frame = tab.frameLocator('#frame');
+    const rendered = async color => {
+      await tab.locator('html[data-theme="' + color + '"]').waitFor();
+      await frame.locator('html[data-theme="' + color + '"]').waitFor();
+    };
+    const stored = () => tab.evaluate(() => localStorage.getItem('pp-theme'));
+    await tab.getByRole('button', { name: 'Auto theme. Switch to light' }).waitFor();
+    await rendered('light');
+    assert.ok(await theme.locator('.pp-auto').isVisible());
+
+    await theme.click();
+    assert.equal(await stored(), 'light');
+    await tab.emulateMedia({ colorScheme: 'dark' });
+    await rendered('light');
+
+    await theme.click();
+    assert.equal(await stored(), 'dark');
+    await rendered('dark');
+    await tab.emulateMedia({ colorScheme: 'light' });
+    await tab.reload();
+    await rendered('dark');
+    const other = await context.newPage();
+    await other.goto(url);
+    await other.locator('html[data-theme="dark"]').waitFor();
+
+    await tab.getByRole('button', { name: 'Dark theme. Switch to auto' }).click();
+    assert.equal(await stored(), null);
+    await rendered('light');
+    await other.locator('html[data-pp-theme-mode="auto"][data-theme="light"]').waitFor();
+    await tab.emulateMedia({ colorScheme: 'dark' });
+    await rendered('dark');
+    await tab.reload();
+    await tab.getByRole('button', { name: 'Auto theme. Switch to light' }).waitFor();
+    assert.equal(await stored(), null);
+    await rendered('dark');
+    await tab.emulateMedia({ colorScheme: 'light' });
+    await rendered('light');
   } finally { await browser.close(); }
 });

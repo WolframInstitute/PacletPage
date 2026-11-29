@@ -850,11 +850,22 @@ export function mountPacletShell(root, opts = {}) {
     }
     root.querySelector('.pp-scrim')?.classList.toggle('on', Boolean(side));
   }
+  const nextThemeMode = { auto: 'light', light: 'dark', dark: 'auto' };
   function syncThemeButton() {
-    root.querySelector('.pp-theme-btn')?.setAttribute('aria-pressed', String(doc.documentElement.dataset.theme === 'dark'));
+    const button = root.querySelector('.pp-theme-btn');
+    if (!button) return;
+    const mode = doc.documentElement.dataset.ppThemeMode;
+    if (mode) {
+      button.removeAttribute('aria-pressed');
+      const label = mode[0].toUpperCase() + mode.slice(1) + ' theme. Switch to ' + nextThemeMode[mode];
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    } else {
+      button.setAttribute('aria-pressed', String(doc.documentElement.dataset.theme === 'dark'));
+    }
   }
   const themeObserver = new win.MutationObserver(syncThemeButton);
-  themeObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  themeObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-pp-theme-mode'] });
 
   // ---- the listeners, on the root and the document, made once ------------------------------------------
   on(root, 'click', (e) => {
@@ -868,7 +879,8 @@ export function mountPacletShell(root, opts = {}) {
     }
     if (target.closest('.pp-scrim')) { setDrawer(null, true); return; }
     if (target.closest('.pp-theme-btn')) {
-      const theme = doc.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      const { theme: active, ppThemeMode: mode } = doc.documentElement.dataset;
+      const theme = nextThemeMode[mode] || (active === 'dark' ? 'light' : 'dark');
       if (opts.onThemeChange) opts.onThemeChange(theme);
       else doc.documentElement.setAttribute('data-theme', theme);
       return;
