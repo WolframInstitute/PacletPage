@@ -3560,7 +3560,7 @@ freshArchive[head_Symbol, dir_String, name_String, docSource_, loadCheck_ : True
     buildDir = FileNameJoin[{dir, "build"}];
     prefix = StringReplace[name, "/" -> "__"];
     recordFile = builtPagesRecord[buildDir, prefix];
-    sources = sourceHash[dir, docSource, pageOptions];
+    sources = sourceHash[dir, docSource, KeyDrop[pageOptions, "ShellOptions"]];
     builtDocsDir = FileNameJoin[{buildDir, prefix, "Documentation"}];
     authoring = FileNames["*.nb", Replace[docSource, Automatic -> FileNameJoin[{dir, "Documentation"}]], Infinity];
     (* the pages the stock build leaves out for their flag, which the archive goes without *)
@@ -3645,7 +3645,8 @@ freshArchive[head_Symbol, dir_String, name_String, docSource_, loadCheck_ : True
     With[{result = <|"Archive" -> built["Archive"], "Pages" -> Length[pages], "Load" -> load, "DeclaredSymbols" -> declared, "Symbols" -> archiveSymbols[FileNameJoin[{buildDir, prefix}]], "ArchiveSize" -> Quantity[FileByteCount[built["Archive"]], "Bytes"],
           "Documentation" -> <|"Changed" -> Length[changed], "Pruned" -> Length[pruned], "Processes" -> processes, "BuiltInParallel" -> parallel, "Missing" -> missing, "Flagged" -> flagged|>|>},
         Put[
-            <|"Archive" -> FileNameTake[built["Archive"]], "ArchiveHash" -> FileHash[built["Archive"], "SHA256", "HexString"], "Source" -> sources, "Builder" -> builderKey[], "Result" -> result|>,
+            <|"Archive" -> FileNameTake[built["Archive"]], "ArchiveHash" -> FileHash[built["Archive"], "SHA256", "HexString"], "Source" -> sources,
+                "ShellOptions" -> Lookup[pageOptions, "ShellOptions", <||>], "Builder" -> builderKey[], "Result" -> result|>,
             FileNameJoin[{buildDir, "archive.wl"}]
         ];
         result
@@ -3662,16 +3663,22 @@ builtArchive[head_Symbol, dir_String, name_String, docSource_, pageOptions_Assoc
     None :> (Message[head::nobuild, dir]; $Failed)
 ];
 
-(* the build's result for the archive build/archive.wl records, when the archive is there as
-   recorded and was built from the present sources, and, unless builder is All, by the builder
-   given; else None *)
+(* Explicit reuse validates the archive and its build inputs. Site presentation is baked into
+   the archive only when it is built. Automatic reuse checks that presentation as well. *)
 recordedArchive[dir_String, docSource_, pageOptions_Association, builder_] := Module[
-    {buildDir = FileNameJoin[{dir, "build"}], stamp, archive},
+    {buildDir = FileNameJoin[{dir, "build"}], shellOptions = Lookup[pageOptions, "ShellOptions", <||>], stamp, archive},
     stamp = If[FileExistsQ[FileNameJoin[{buildDir, "archive.wl"}]], Get[FileNameJoin[{buildDir, "archive.wl"}]], None];
     archive = If[AssociationQ[stamp] && StringQ[stamp["Archive"]], FileNameJoin[{buildDir, stamp["Archive"]}], None];
     If[ ! StringQ[archive] || ! FileExistsQ[archive] || FileHash[archive, "SHA256", "HexString"] =!= stamp["ArchiveHash"] ||
-            (builder =!= All && Lookup[stamp, "Builder", None] =!= builder) || stamp["Source"] =!= sourceHash[dir, docSource, pageOptions],
+            (builder =!= All && Lookup[stamp, "Builder", None] =!= builder),
         Return[None, Module]];
+    If[ stamp["Source"] === sourceHash[dir, docSource, KeyDrop[pageOptions, "ShellOptions"]],
+        If[builder =!= All && Lookup[stamp, "ShellOptions", <||>] =!= shellOptions, Return[None, Module]],
+        (* 0.3.109 recorded integrated builds with presentation folded into the source hash. *)
+        If[ KeyExistsQ[stamp, "ShellOptions"] || ! KeyExistsQ[pageOptions, "ShellOptions"] ||
+                stamp["Source"] =!= sourceHash[dir, docSource, pageOptions],
+            Return[None, Module]]
+    ];
     Append[stamp["Result"], "Archive" -> archive]
 ];
 

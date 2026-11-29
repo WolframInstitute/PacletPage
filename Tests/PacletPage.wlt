@@ -2236,6 +2236,59 @@ VerificationTest[
 ]
 
 VerificationTest[
+    Module[{dir = CreateDirectory[], build, archive, stamp, settings, different, recorded},
+        WithCleanup[
+            build = CreateDirectory[FileNameJoin[{dir, "build"}]];
+            archive = FileNameJoin[{build, "Pub__Name-1.0.0.paclet"}];
+            Export[archive, "the already tested archive", "Text"];
+            settings = <|"ShellOptions" -> <|"Footer" -> True|>|>;
+            different = <|"ShellOptions" -> <|"Footer" -> False|>|>;
+            stamp = <|"Archive" -> FileNameTake[archive], "ArchiveHash" -> FileHash[archive, "SHA256", "HexString"],
+                "Source" -> sourceHash[dir, Automatic, <||>], "Builder" -> builderKey[], "Result" -> <|"Pages" -> 1|>|>;
+            recorded[opts_, builder_] := recordedArchive[dir, Automatic, opts, builder];
+            Put[Append[stamp, "ShellOptions" -> settings["ShellOptions"]], FileNameJoin[{build, "archive.wl"}]];
+            With[{current = {recorded[settings, builderKey[]]["Archive"], recorded[different, builderKey[]],
+                    recorded[different, All]["Archive"]}},
+                (* A 0.3.109 integrated build remains reusable with its original options. *)
+                Put[Append[stamp, "Source" -> sourceHash[dir, Automatic, settings]], FileNameJoin[{build, "archive.wl"}]];
+                Join[current, {recorded[settings, All]["Archive"], recorded[different, All]}] ===
+                    {archive, None, archive, archive, None}],
+            DeleteDirectory[dir, DeleteContents -> True]]
+    ],
+    True,
+    TestID -> "Archive: presentation changes refresh automatically selected archives and preserve explicit reuse"
+]
+
+VerificationTest[
+    Module[{dir = localFixture[], build, archive, stamp, hash, resourceOptions, siteOptions, published},
+        WithCleanup[
+            Export[FileNameJoin[{dir, "ResourceDefinition.nb"}], Notebook[{}], "NB"];
+            build = CreateDirectory[FileNameJoin[{dir, "build"}]];
+            archive = FileNameJoin[{build, "Pub__Name-1.0.0.paclet"}];
+            Export[archive, "the already tested archive", "Text"];
+            hash = FileHash[archive, "SHA256", "HexString"];
+            (* The record made by a standalone 0.3.109 dry run. No site settings were given. *)
+            stamp = <|"Archive" -> FileNameTake[archive], "ArchiveHash" -> hash,
+                "Source" -> sourceHash[dir, Automatic, <|"Exclude" -> {}, "Symbols" -> Automatic, "BundleDependencies" -> False|>],
+                "Builder" -> "standalone build", "Result" -> <|"Pages" -> 4, "Symbols" -> {}|>|>;
+            Put[stamp, FileNameJoin[{build, "archive.wl"}]];
+            resourceOptions = {"Build" -> False, "HeroImage" -> None, "Commit" -> None};
+            siteOptions = {"ViewSource" -> False, "RootGuide" -> False, "VersionLabel" -> True, "Footer" -> True};
+            published = Block[{$CloudConnected = False, loadResourceTools = (Null &)},
+                PacletDirectoryLoad[dir];
+                WithCleanup[
+                    PublishPacletPage[dir, "Name", "Build" -> False, "DryRun" -> True,
+                        "ResourceOptions" -> resourceOptions, "SiteOptions" -> siteOptions],
+                    PacletDirectoryUnload[dir]]];
+            {AssociationQ[published] && published["Resource"]["Archive"] === archive, FileHash[archive, "SHA256", "HexString"] === hash,
+                Get[FileNameJoin[{build, "archive.wl"}]] === stamp},
+            DeleteDirectory[dir, DeleteContents -> True]]
+    ],
+    {True, True, True},
+    TestID -> "Publish: deploy-only with site presentation options reuses an unchanged archive recorded by a standalone build"
+]
+
+VerificationTest[
     Module[{root = CreateDirectory[], archive, written = <||>, result, hash},
         WithCleanup[
             archive = FileNameJoin[{root, "Pub__Sym-1.0.0.paclet"}];
