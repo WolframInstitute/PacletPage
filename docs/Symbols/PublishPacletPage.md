@@ -49,6 +49,8 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 - PacletPage releases itself with `PublishPacletPage`, in its `release.wls`.
 
+- The archive catalog records the public shell options, including `"Footer"`, `"VersionLabel"` and `"SymbolsRail"`. An installed paclet uses them when opened with `PacletPage`. Explicit options override the recorded values.
+
 ## Basic Examples
 
 A copy of the example paclet that comes with PacletPage:

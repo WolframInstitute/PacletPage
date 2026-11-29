@@ -18,8 +18,17 @@ Scan[put[{"ReferencePages", "Symbols", # <> ".nb"}, Notebook[{Cell[#, "ObjectNam
     {"Alpha", "AlphaBeta", "Beta", "Gamma"}];
 put[{"Tutorials", "Steps.nb"}, Notebook[{Cell["Shell Steps", "Title"], Cell["Some text.", "Text"]}]];
 catalog = PacletPageCatalog[File[fixtureDir]];
-shell = PacletPage[catalog, "ref/Alpha", "LayoutControls" -> All, "FeedbackURL" -> "https://feedback.test/Form"];
-html = xmlToHTML[shell /. _Notebook -> XMLElement["div", {"class" -> "pp-notebook"}, {"The notebook"}]];
+(* Indexable symbols exercise the same native controls and row order in both hosts. *)
+extra = Table[With[{n = "Symbol" <> IntegerString[i, 10, 2]},
+    "ref/" <> n -> Join[catalog["Pages"]["ref/Alpha"], <|"Name" -> n, "Title" -> n|>]], {i, 24}];
+catalog = MapAt[Join[#, Association[extra]] &, catalog, Key["Pages"]];
+pair[options___Rule] := <|
+    "embedded" -> xmlToHTML[PacletPage[catalog, "ref/Alpha", "FeedbackURL" -> "https://shell.test/feedback/Form",
+        options] /. _Notebook -> XMLElement["div", {"class" -> "pp-notebook"}, {"The notebook"}]],
+    "site" -> PacletPageFiles[catalog, "FeedbackURL" -> "https://shell.test/feedback/Form", "SourceURL" -> "/source", options]
+|>;
+result = ExportString[<|"defaults" -> pair[], "configured" -> pair["Footer" -> True, "VersionLabel" -> True]|>,
+    "RawJSON", "Compact" -> True];
 DeleteDirectory[fixtureDir, DeleteContents -> True];
 End[];
-WriteString["stdout", WolframInstitute`PacletPage`Private`html];
+WriteString["stdout", WolframInstitute`PacletPage`Private`result];

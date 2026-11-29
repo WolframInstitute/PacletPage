@@ -150,6 +150,8 @@ function makeState(root, opts) {
   };
 }
 
+let nextRailID = 0;
+
 export function mountPacletShell(root, opts = {}) {
   if (!root || root.nodeType !== 1) throw new TypeError('mountPacletShell: root must be an element');
   const known = mounted.get(root);
@@ -165,6 +167,20 @@ export function mountPacletShell(root, opts = {}) {
   const clearLater = (id) => { if (id) { win.clearTimeout(id); timers.delete(id); } };
 
   let parts = {}, rails = new Map(), current = null, openState = null, symbolIndex = null, destroyed = false;
+
+  // Sticky rails fill the same scrollport as the header. In a host this may start below
+  // application chrome and change size while the browser viewport stays the same.
+  let scrollportObserver;
+  if (root.matches('.pp-shell')) {
+    for (let parent = root.parentElement; parent && parent !== doc.documentElement; parent = parent.parentElement) {
+      if (!/^(auto|scroll|hidden|overlay)$/.test(win.getComputedStyle(parent).overflowY)) continue;
+      const measure = () => root.style.setProperty('--pp-scrollport-height', parent.clientHeight + 'px');
+      measure();
+      scrollportObserver = new win.ResizeObserver(measure);
+      scrollportObserver.observe(parent);
+      break;
+    }
+  }
 
   // ---- the shell's elements, read again by refresh() ------------------------------------------
   function find() {
@@ -261,6 +277,7 @@ export function mountPacletShell(root, opts = {}) {
 
   // ---- navigation --------------------------------------------------------------------------------
   function navigate(a, event) {
+    setDrawer(null, true);
     if (typeof opts.onNavigate === 'function') {
       if (event) event.preventDefault();
       opts.onNavigate(a.getAttribute('href') || a.getAttribute('data-id'), a, event);
@@ -378,6 +395,12 @@ export function mountPacletShell(root, opts = {}) {
       prefixPicker = prefixLabel && prefixLabel.querySelector('select'), selection = prefixLabel && prefixLabel.querySelector('.symbol-selection'),
       count = tools.querySelector('.symbol-count'), more = rail.querySelector('.symbol-more'), scroll = rail.querySelector('.symbol-scroll') || rail,
       toggle = tools.querySelector('.symbol-index-toggle');
+    for (const picker of [letterPicker, prefixPicker]) {
+      if (!picker) continue;
+      if (!picker.id) picker.id = 'pp-picker-' + ++nextRailID;
+      const label = picker.parentElement.parentElement.querySelector('label');
+      if (label) label.htmlFor = picker.id;
+    }
     // the painted batch merged into the catalog's alphabetical order with the links of the template
     const painted = Array.from(list.querySelectorAll('a[data-id]'));
     const rest = root.querySelector('template.symbol-rest, #symbol-rest');
@@ -817,12 +840,42 @@ export function mountPacletShell(root, opts = {}) {
     try { await opts.onToggleView(detail); } finally { button.disabled = false; }
   }
 
+  function setDrawer(side, restoreFocus = false) {
+    for (const name of ['left', 'right']) {
+      const rail = parts[name], button = root.querySelector('[data-pp-drawer="' + name + '"]');
+      if (!rail || !button) continue;
+      if (restoreFocus && name !== side && rail.classList.contains('open') && rail.contains(doc.activeElement)) button.focus();
+      rail.classList.toggle('open', name === side);
+      button.setAttribute('aria-expanded', String(name === side));
+    }
+    root.querySelector('.pp-scrim')?.classList.toggle('on', Boolean(side));
+  }
+  function syncThemeButton() {
+    root.querySelector('.pp-theme-btn')?.setAttribute('aria-pressed', String(doc.documentElement.dataset.theme === 'dark'));
+  }
+  const themeObserver = new win.MutationObserver(syncThemeButton);
+  themeObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
   // ---- the listeners, on the root and the document, made once ------------------------------------------
   on(root, 'click', (e) => {
     const target = e.target;
     if (!(target instanceof win.Element)) return;
+    const drawer = target.closest('[data-pp-drawer]');
+    if (drawer) {
+      const side = drawer.dataset.ppDrawer;
+      setDrawer(parts[side]?.classList.contains('open') ? null : side);
+      return;
+    }
+    if (target.closest('.pp-scrim')) { setDrawer(null, true); return; }
+    if (target.closest('.pp-theme-btn')) {
+      const theme = doc.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      if (opts.onThemeChange) opts.onThemeChange(theme);
+      else doc.documentElement.setAttribute('data-theme', theme);
+      return;
+    }
     const layout = target.closest('[data-pp-layout]');
     if (layout && root.contains(layout)) {
+      setDrawer(null);
       const kind = layout.getAttribute('data-pp-layout');
       if (kind === 'fullscreen-exit') setLayout('fullscreen', false, true);
       else if (kind === 'fullscreen') setLayout('fullscreen', !root.classList.contains('pp-fullscreen'), true);
@@ -875,6 +928,7 @@ export function mountPacletShell(root, opts = {}) {
     if (split && split.rail) { split.rail.style.width = ''; state.set(widthKey(split.rail), ''); }
   });
   on(doc, 'keydown', (e) => {
+    if (e.key === 'Escape' && root.querySelector('.pp-scrim.on')) { setDrawer(null, true); e.preventDefault(); return; }
     if (e.key === '/' && parts.filter && doc.activeElement !== parts.filter && !(doc.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(doc.activeElement.tagName)) && !(doc.activeElement && doc.activeElement.isContentEditable)) {
       e.preventDefault(); parts.filter.focus();
     } else if (e.key === 'Escape') {
@@ -906,6 +960,14 @@ export function mountPacletShell(root, opts = {}) {
     if (openState || (parts.filter && parts.filter.value)) runFilter(false);
     applyLayout();
     applyWidths();
+    syncThemeButton();
+    for (const side of ['left', 'right']) {
+      const button = root.querySelector('[data-pp-drawer="' + side + '"]'), rail = parts[side];
+      if (button && rail) {
+        if (!rail.id) rail.id = 'pp-rail-' + ++nextRailID;
+        button.setAttribute('aria-controls', rail.id);
+      }
+    }
     setupFeedbackTool();
     if (activeId) setActive(activeId);
   }
@@ -913,6 +975,8 @@ export function mountPacletShell(root, opts = {}) {
     if (destroyed) return;
     destroyed = true;
     life.abort();
+    themeObserver.disconnect();
+    if (scrollportObserver) { scrollportObserver.disconnect(); root.style.removeProperty('--pp-scrollport-height'); }
     for (const id of timers) win.clearTimeout(id);
     timers.clear();
     for (const url of objectURLs) win.URL.revokeObjectURL(url);

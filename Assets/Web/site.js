@@ -18,10 +18,17 @@
   // Published sites share one origin. Keep the existing path-scoped index and width preferences.
   var indexKey = 'pp-symbol-index:' + location.pathname, railsKey = 'pp-rails:' + location.pathname;
   var widthFields = { 'pp-side-w': 'side', 'pp-side-right-w': 'sideRight' };
-  var shell = mountPacletShell(document.body, {
+  var root = document.querySelector('.pp-shell');
+  var pageTools, changeView;
+  var mountOptions = {
+    onToggleView: function (detail) { if (changeView) changeView(detail); },
+    onThemeChange: function (theme) {
+      try { localStorage.setItem('pp-theme', theme); } catch (e) {}
+      document.documentElement.setAttribute('data-theme', theme);
+      syncTheme();
+    },
     onNavigate: function (_, link) {
       load(link.dataset.id, true, link);
-      closeDrawers();
       var filter = document.getElementById('q');
       if (filter && filter === document.activeElement && matchMedia('(max-width: 900px)').matches) filter.blur();
     },
@@ -47,7 +54,8 @@
         }
       } catch (e) {}
     }
-  });
+  };
+  var shell = mountPacletShell(root, mountOptions);
 
   // routes given relative to the site, a local site's, resolve against it
   C.routes = C.routes.map(function (r) {
@@ -107,7 +115,19 @@
     has: function (id) { return !!shell.linkFor(id); },
     title: titleOf,
     notebook: notebookOf,
-    pageID: pageID
+    pageID: pageID,
+    setPageTools: function (tools, toggle, link, notebook) {
+      if (tools.ownerDocument !== frame.contentDocument) return;
+      if (pageTools) pageTools.remove();
+      pageTools = document.importNode(tools, true);
+      pageTools.hidden = false;
+      tools.remove();
+      changeView = toggle;
+      mountOptions.pageLink = link;
+      mountOptions.notebookURL = notebook;
+      frame.parentNode.insertBefore(pageTools, frame.parentNode.firstChild);
+      shell.refresh();
+    }
   };
 
   // A page the shell frames as it is published (the resource page as home, or every page when no
@@ -149,7 +169,7 @@
       if (!d.__ppEsc) {
         d.__ppEsc = 1;
         d.addEventListener('keydown', function (e) {
-          if (!e.defaultPrevented && e.key === 'Escape' && document.body.classList.contains('pp-fullscreen')) document.getElementById('ppFullExit').click();
+          if (!e.defaultPrevented && e.key === 'Escape' && root.classList.contains('pp-fullscreen')) document.getElementById('ppFullExit').click();
         });
       }
       var as = d.querySelectorAll('a[href]');
@@ -172,6 +192,8 @@
   // The frame is navigated with location.replace: setting its src would add an entry to the
   // window's history for every page, so Back would step through the frame instead of the pages.
   function show(url) {
+    if (pageTools) { pageTools.remove(); pageTools = null; }
+    changeView = null;
     loading.classList.add('on');
     current = url;
     // The page being left may still be fetching the notebook renderer, dozens of scripts that hold
@@ -234,62 +256,19 @@
     return PAGE && current.indexOf(PAGE) === 0;
   }
 
-  // The page tools live in the frame; leave room for the exit button in the outer shell.
-  function syncPageTools() {
-    var d = frame.contentDocument;
-    if (hostPageQ() && d && d.documentElement) {
-      d.documentElement.toggleAttribute('data-pp-fullscreen', document.body.classList.contains('pp-fullscreen'));
-    }
-  }
-  new MutationObserver(syncPageTools).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-
   frame.addEventListener('load', function () {
     loading.classList.remove('on');
-    syncPageTools();
     try {
       var d = frame.contentDocument;
       if (d && !d.__ppEsc) {
         d.__ppEsc = 1;
         d.addEventListener('keydown', function (e) {
-          if (!e.defaultPrevented && e.key === 'Escape' && document.body.classList.contains('pp-fullscreen')) document.getElementById('ppFullExit').click();
+          if (!e.defaultPrevented && e.key === 'Escape' && root.classList.contains('pp-fullscreen')) document.getElementById('ppFullExit').click();
         });
       }
     } catch (e) {}
     if (!hostPageQ()) { injectHide(); hookFrame(); watchFrame(); }
     syncTheme();
-  });
-
-  // ---- drawers (narrow screens) ----------------------------------------------------------------
-  var scrim = document.getElementById('scrim'),
-      navToggle = document.getElementById('navToggle'),
-      symToggle = document.getElementById('symToggle');
-  function closeDrawers() {
-    if (navToggle && side && side.contains(document.activeElement) && side.classList.contains('open')) navToggle.focus();
-    if (symToggle && sideRight && sideRight.contains(document.activeElement) && sideRight.classList.contains('open')) symToggle.focus();
-    if (side) side.classList.remove('open');
-    if (sideRight) sideRight.classList.remove('open');
-    if (navToggle) navToggle.setAttribute('aria-expanded', 'false');
-    if (symToggle) symToggle.setAttribute('aria-expanded', 'false');
-    if (scrim) scrim.classList.remove('on');
-  }
-  function toggleDrawer(el) {
-    if (!el) return;
-    var open = el.classList.contains('open');
-    closeDrawers();
-    if (!open) {
-      el.classList.add('open');
-      var toggleBtn = el === side ? navToggle : symToggle;
-      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
-      if (scrim) scrim.classList.add('on');
-    }
-  }
-  if (navToggle) navToggle.addEventListener('click', function () { toggleDrawer(side); });
-  if (symToggle) symToggle.addEventListener('click', function () { toggleDrawer(sideRight); });
-  if (scrim) scrim.addEventListener('click', closeDrawers);
-
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawers(); });
-  document.body.addEventListener('click', function (e) {
-    if (e.target.closest('[data-pp-layout="fullscreen"]')) closeDrawers();
   });
 
   // ---- theme -----------------------------------------------------------------------------------
@@ -320,13 +299,6 @@
     } catch (e) {}
   }
   if (themeBtn) {
-    themeBtn.addEventListener('click', function () {
-      var next = themeIsDark() ? 'light' : 'dark', kept = false;
-      try { localStorage.setItem('pp-theme', next); kept = true; } catch (e) {}
-      if (kept && window.ppApplyTheme) window.ppApplyTheme();
-      else document.documentElement.setAttribute('data-theme', next);
-      syncTheme();
-    });
     window.addEventListener('storage', function (e) { if (e.key === 'pp-theme') syncTheme(); });
     if (window.matchMedia) {
       var themeQuery = matchMedia('(prefers-color-scheme: dark)');

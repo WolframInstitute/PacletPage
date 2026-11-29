@@ -288,7 +288,7 @@ ruleValue[_, _List, default_] := default;
 (* the id of a page of paclet name that a paclet: URI addresses, or Nothing *)
 uriPageID[name_String, uri_String] := Replace[
     StringCases[StringReplace[uri, "#" ~~ ___ ~~ EndOfString -> ""],
-        StartOfString ~~ "paclet:" ~~ name ~~ "/" ~~ kind : ("guide" | "ref" | "tutorial") ~~ "/" ~~
+        StartOfString ~~ "paclet:" ~~ name ~~ "/" ~~ kind : ("guide" | "ref" | "tutorial" | "resource") ~~ "/" ~~
             page : ((Except["/"] ..) ~~ (("/" ~~ (Except["/"] ..)) ...)) ~~ EndOfString :> kind <> "/" <> page],
     {{id_String} :> id, _ -> Nothing}
 ];
@@ -507,7 +507,7 @@ PacletPageCatalog[source_, opts : OptionsPattern[]] := Block[{$readAsOwner = Tru
 (* The catalog of a paclet directory's own documentation, the notebooks BuildPacletDocumentation
    writes, read from the directory alone: no cloud, no front end. Each page has its notebook's file
    as "File", and the catalog the paclet's version and description. *)
-localPacletCatalog[dir_String, opts : OptionsPattern[PacletPageCatalog]] := Module[{local, paclet, catalog, rootOpt, root},
+localPacletCatalog[dir_String, opts : OptionsPattern[PacletPageCatalog]] := Module[{local, paclet, catalog, rootOpt, root, definition, pages},
     local = If[AnyTrue[{"PacletInfo.wl", "PacletInfo.m"}, FileExistsQ[FileNameJoin[{dir, #}]] &], localDocumentation[dir], <||>];
     If[ local === <||>,
         Return[Failure["PacletPageCatalog", <|"MessageTemplate" -> "`1` is not a paclet directory with documentation notebooks.", "MessageParameters" -> {dir}|>], Module]];
@@ -519,6 +519,13 @@ localPacletCatalog[dir_String, opts : OptionsPattern[PacletPageCatalog]] := Modu
         id_String /; KeyExistsQ[catalog["Pages"], "guide/" <> id] :> "guide/" <> id,
         _ -> None
     }];
+    pages = Association[KeyValueMap[#1 -> Append[#2, "File" -> local[#1]] &, catalog["Pages"]]];
+    definition = FileNameJoin[{dir, "ResourceDefinition.nb"}];
+    If[FileExistsQ[definition],
+        With[{name = catalog["Name"], short = Last[StringSplit[catalog["Name"], "/"]]},
+            pages = Prepend[pages, "resource/" <> short -> <|
+                "Kind" -> "resource", "Name" -> short, "Title" -> name, "Keywords" -> {}, "Guides" -> {},
+                "Notebook" -> definition, "HTML" -> catalog["Resource"], "File" -> definition|>]]];
     Join[catalog,
         <|
             "Version" -> Replace[paclet["Version"], Except[_String] -> ""],
@@ -528,7 +535,7 @@ localPacletCatalog[dir_String, opts : OptionsPattern[PacletPageCatalog]] := Modu
             "FeedbackURL" -> Replace[paclet["FeedbackURL"], Except[_String] -> ""],
             "SiteURL" -> Replace[paclet["SiteURL"], Except[_String] -> ""],
             "Directory" -> dir,
-            "Pages" -> Association[KeyValueMap[#1 -> Append[#2, "File" -> local[#1]] &, catalog["Pages"]]]
+            "Pages" -> pages
         |>,
         If[StringQ[root], <|"RootGuide" -> root|>, <||>],
         Replace[OptionValue["Title"], {title_String :> <|"Title" -> title|>, _ -> <||>}]]

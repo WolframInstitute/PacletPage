@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="pp-notebook-page" style="--pp-accent: `accent`">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,72 +7,10 @@
 `head`
 <style>
 `shellCSS`
-  /* The page the site's frame shows. The notebook embedder renders lazily as the WINDOW scrolls
-     and froze inside an overflow:auto container, so the notebook lives in normal flow: the cloud's
-     static render is injected into #notebook-embed and the embedder hydrates it in place. */
-  :root { --pp-accent: `accent`; }
-  html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: #fff; }
-  /* the notebook starts clear of the header's rule and below the fixed page controls */
-  #notebook-embed { padding: 48px 24px 48px; }
-  /* the resource page, the built view of the definition notebook: the whole window, under the
-     page controls */
-  #resource-frame { display: none; position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1; background: #fff; }
-  #notebook-embed .notebook-html { display: block; }
-  /* The cloud draws a summary box's cells top-aligned, so its expand button and icon sit at the
-     top of the box; the desktop draws them centered beside the box's rows. */
-  #notebook-embed .FrameBox-Inner .PaneSelectorBox-Inner td { vertical-align: middle !important; }
-  #err {
-    display: none; margin: 40vh auto 0; max-width: 420px; text-align: center;
-    font: 14px/1.5 "Source Sans Pro", -apple-system, sans-serif; color: #666;
-  }
-  #err a { color: #1a5fb4; }
-  /* The page controls, fixed so a long page never scrolls them out of reach; each stays hidden
-     until the script has what it needs. */
-  #pagetools { position: fixed; top: 10px; right: 14px; z-index: 30; display: flex; gap: 6px; }
-  html[data-pp-fullscreen] #pagetools { right: 52px; }
-  .pagetool {
-    display: none; font: 12px/1 "Source Sans Pro", -apple-system, sans-serif; color: #444;
-    background: rgba(255, 255, 255, .92); border: 1px solid #d8d8d8; border-radius: 4px;
-    padding: 6px 10px; cursor: pointer; text-decoration: none;
-    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
-  }
-  .pagetool:hover { background: #fff; border-color: #b8b8b8; color: #111; }
-  .pagetool:focus-visible { outline: 2px solid #4a90d9; outline-offset: 1px; }
-  #viewtoggle[data-view="source"] { background: #fdf6e3; border-color: #e3d7b0; color: #6b5a1e; }
-  #feedback:not([hidden]) { display: block; }
-  @media (max-width: 900px) { #notebook-embed { padding: 0 14px 40px; } }
-  /* The dark theme. The cloud's render of a notebook has its colors fixed, so the notebook is
-     inverted, with its hues turned back. A picture or a plot on a background of its own
-     (img.pp-graphic, marked by the script from its size and its pixels) is turned back whole,
-     dimmed, as a grey figure card with rounded corners; line art on a transparent background,
-     icons and typeset images stay inverted with the text around them, their lines light on the
-     dark page. The page's own controls have colors of their own. */
-  html[data-theme="dark"] { color-scheme: dark; background: #141516; }
-  html[data-theme="dark"] body { background: #141516; }
-  /* the notebook keeps the light scheme's defaults, black text on no background, before the
-     inversion: the dark scheme's default text is white, which would invert to black */
-  html[data-theme="dark"] #notebook-embed { color-scheme: light; color: #000; filter: invert(.92) hue-rotate(180deg); }
-  html[data-theme="dark"] #notebook-embed img.pp-graphic, html[data-theme="dark"] #notebook-embed video,
-  html[data-theme="dark"] #notebook-embed canvas { filter: invert(1) hue-rotate(180deg); }
-  /* a picture's own background, white, toned down to a grey card with rounded corners on the dark
-     page, its colors dimmed with it and black and white kept apart */
-  html[data-theme="dark"] #notebook-embed img.pp-graphic { border-radius: 6px; filter: brightness(.82) invert(1) hue-rotate(180deg); }
-  html[data-theme="dark"] #resource-frame { background: #141516; }
-  html[data-theme="dark"] #err { color: #9aa1a7; }
-  html[data-theme="dark"] #err a { color: #78aee8; }
-  html[data-theme="dark"] .pagetool { color: #d4d7da; background: rgba(36, 38, 41, .92); border-color: #3b3f44; }
-  html[data-theme="dark"] .pagetool:hover { background: #2c2f33; border-color: #555b61; color: #fff; }
-  html[data-theme="dark"] #viewtoggle[data-view="source"] { background: #3a3220; border-color: #5c4f2a; color: #e8d9a8; }
 </style>
 </head>
 <body>
-<div id="pagetools">
-  <!-- target _top: the cloud's CSP lets a frame load network URLs only, so a mailto: link
-       followed inside the frame is blocked; from the top window it opens the mail app. -->
-  <a id="feedback" class="pagetool" data-pp-tool="feedback" target="_top" hidden>Feedback</a>
-  <button id="viewtoggle" class="pagetool" type="button"></button>
-</div>
+`tools`
 <script type="application/json" id="pp-config">`config`</script>
 <div id="notebook-embed"></div>
 <iframe id="resource-frame" title="resource page"></iframe>
@@ -82,7 +20,8 @@
 (function () {
   var C = JSON.parse(document.getElementById('pp-config').textContent),
       node = document.getElementById('notebook-embed'),
-      toggle = document.getElementById('viewtoggle'),
+      tools = document.querySelector('.pp-pagetools'),
+      toggle = tools.querySelector('[data-pp-tool="viewtoggle"]'),
       params = new URLSearchParams(location.search),
       site = null;
   // the shell this page is framed in, on the same origin; null when the page is opened alone
@@ -184,27 +123,23 @@
       staticURL = nbURL.replace('/obj/', '/statichtml/') + '?maxwaitmillis=8000&width=' + w,
       viewLabel = view === 'source' ? 'authoring notebook' : 'built page';
 
-  if (hasSource) {
-    toggle.style.display = 'block';
-    toggle.dataset.view = view;
-    toggle.textContent = view === 'source' ? 'View built page' : 'View source';
-    toggle.title = view === 'source'
-      ? 'Showing the authoring notebook this page is built from. Click for the built page.'
-      : 'Show the authoring notebook this page is built from.';
-    toggle.addEventListener('click', function () {
-      var next = view === 'source' ? 'built' : 'source';
-      remember(next);
-      // a reload rather than re-embedding in place: the embedder owns the subtree it hydrated;
-      // in the site's frame it replaces this page, so Back still steps through pages
-      params.set('v', next);
-      if (site) location.replace('?' + params.toString()); else location.search = '?' + params.toString();
-    });
+  function changeView(detail) {
+    remember(detail.nextView);
+    params.set('v', detail.nextView);
+    if (site) location.replace('?' + params.toString()); else location.search = '?' + params.toString();
   }
+  if (hasSource) {
+    toggle.dataset.view = view;
+    if (view === 'source') {
+      toggle.textContent = 'View built page';
+      toggle.title = 'Showing the authoring source this page is built from. Click for the built page.';
+    }
+  } else toggle.remove();
 
   // ---- feedback --------------------------------------------------------------------------------
   // The Feedback button opens the panel when the site has a feedback form, and an email prefilled
   // from the template when the template names a recipient; with neither it stays hidden.
-  var feedback = document.getElementById('feedback'),
+  var feedback = tools.querySelector('[data-pp-tool="feedback"]'),
       link = C.site ? C.site + '#' + id : location.href,
       info = {
         title: site ? site.title(id) : name,
@@ -250,7 +185,13 @@
     feedback.dataset.ppFeedbackBody = msg.body;
     if (!C.form) feedback.title = 'Report a problem with this page (opens an email to ' + msg.to + ')';
   }
-  mountPacletShell(document.getElementById('pagetools'), { pageLink: link, notebookURL: nbURL });
+  if (!C.form && !msg) feedback.remove();
+  if (msg && !C.form) feedback.target = '_top';
+  if (tools.children.length) {
+    if (site && site.setPageTools) site.setPageTools(tools, changeView, link, nbURL);
+    else mountPacletShell(tools, { onToggleView: changeView, pageLink: link, notebookURL: nbURL });
+    tools.hidden = false;
+  }
 
   // ---- the notebook ------------------------------------------------------------------------------
   function hydrate() {

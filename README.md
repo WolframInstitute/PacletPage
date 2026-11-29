@@ -136,7 +136,7 @@ PacletPage/
 |   |-- Feedback.wl       the form, the Databin, the team's pages
 |   |-- Check.wl          reachability checks
 |   `-- Publish.wl        markdown -> notebooks -> resource -> Paclet Repository, and the release
-|-- Assets/Web/           site.html, site.css, site.js, page.html
+|-- Assets/Web/           shell.css, shell.js, site.html, site.js, page.html
 |-- Assets/Example/       a small paclet the documentation builds and dry-runs
 |-- docs/                 the documentation, in markdown
 |-- Tests/PacletPage.wlt  offline tests

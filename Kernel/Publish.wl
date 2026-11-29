@@ -3631,7 +3631,7 @@ freshArchive[head_Symbol, dir_String, name_String, docSource_, loadCheck_ : True
         If[ check =!= None && ! TrueQ[check[built["Archive"]]], Message[head::archivecheck, check]; Return[$Failed, Module]]
     ];
     (* the catalog of the built notebooks, shipped in the archive, so an install opens it at once *)
-    shipped = shipCatalog[FileNameJoin[{buildDir, prefix}], name];
+    shipped = shipCatalog[FileNameJoin[{buildDir, prefix}], name, Lookup[pageOptions, "ShellOptions", <||>]];
     (* the symbols the paclet declares, which the resource page's examples link to: by default the
        public ones the fresh kernel found, for a paclet that declares none *)
     declared = Replace[Lookup[pageOptions, "Symbols", Automatic], {
@@ -3686,7 +3686,7 @@ sourceHash[dir_String, docSource_, pageOptions_Association] := With[
                 FileNameSplit[#][[1]] =!= "build" && ! AnyTrue[FileNameSplit[#], StringStartsQ[#, "."] &] && ! excludedQ[#] &]],
         If[ docSource === Automatic, None,
             Map[{relativePath[docSource, #], FileHash[#, "SHA256", "HexString"]} &, Sort @ Select[FileNames["*", docSource, Infinity], FileType[#] === File &]]],
-        KeyTake[pageOptions, {"Exclude", "Symbols", "BundleDependencies"}]
+        KeyTake[pageOptions, {"Exclude", "Symbols", "BundleDependencies", "ShellOptions"}]
     }]
 ];
 
@@ -3960,7 +3960,10 @@ DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonit
             Throw[$Failed, "deploy"]]
     ];
     built = With[
-        {pageOptions = <|"Incremental" -> OptionValue["Incremental"], "Parallel" -> OptionValue["Parallel"], "TimeConstraint" -> OptionValue["TimeConstraint"], "Exclude" -> OptionValue["Exclude"], "ArchiveCheck" -> OptionValue["ArchiveCheck"], "Symbols" -> OptionValue["Symbols"], "MaxFailures" -> OptionValue["MaxFailures"], "BundleDependencies" -> OptionValue["BundleDependencies"]|>},
+        {pageOptions = <|"Incremental" -> OptionValue["Incremental"], "Parallel" -> OptionValue["Parallel"], "TimeConstraint" -> OptionValue["TimeConstraint"], "Exclude" -> OptionValue["Exclude"], "ArchiveCheck" -> OptionValue["ArchiveCheck"], "Symbols" -> OptionValue["Symbols"], "MaxFailures" -> OptionValue["MaxFailures"], "BundleDependencies" -> OptionValue["BundleDependencies"],
+            If[AssociationQ[$publishedShellOptions], "ShellOptions" -> Join[
+                If[MatchQ[target, CloudObject[_String, ___]], <|"ResourceLink" -> StringTrim[First[target], "/"] <> "/"|>, <||>],
+                $publishedShellOptions], Nothing]|>},
         Switch[ OptionValue["Build"],
             True, freshArchive[DeployPacletResource, dir, name, OptionValue["DocumentationSource"], loadCheckOf[OptionValue["LoadCheck"], OptionValue["EvaluationKernel"], dir], pageOptions],
             (* the archive an earlier run built from the same sources with the same builder, as a
@@ -4252,7 +4255,7 @@ PublishPacletPage::cloud = DeployPacletResource::cloud;
 PublishPacletPage::account = "Connected to the Wolfram Cloud as `1`, not as `2`; nothing was built or published. Connect as `2` to publish this paclet.";
 PublishPacletPage::installdeps = BuildPacletDocumentation::installdeps;
 
-PublishPacletPage[dir_String, name_String, opts : OptionsPattern[]] := Block[{$deployMonitor = TrueQ[$deployMonitor] || TrueQ[OptionValue["Monitor"]],
+PublishPacletPage[dir_String, name_String, opts : OptionsPattern[]] := Block[{$publishedShellOptions = shellPresentation[OptionValue["SiteOptions"]], $deployMonitor = TrueQ[$deployMonitor] || TrueQ[OptionValue["Monitor"]],
     $skipSiteRefresh = TrueQ[$skipSiteRefresh] || TrueQ[OptionValue["DryRun"]],
     ResourceSystemClient`$AsyncronousResourceInformationUpdates = False, PacletManager`Services`Private`doWeeklyUpdate = Null &}, Catch[Module[
     {build, resource, catalog, site, check, monitored = TrueQ[OptionValue["Monitor"]],

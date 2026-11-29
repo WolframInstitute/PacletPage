@@ -10,7 +10,7 @@ const path = require('node:path');
 function checkRail() {
   const check = (condition, reason) => { if (!condition) throw Error(reason); };
   const rail = document.getElementById('side-right');
-  const list = rail.querySelector('.nav-symbols');
+  const list = rail.querySelector('.pp-nav-symbols');
   const active = () => list.querySelector('[aria-current="page"]')?.dataset.id;
   const prefix = rail.querySelector('.symbol-prefix select');
   const query = document.getElementById('q');
@@ -134,12 +134,11 @@ test('The published notebook posts page context and attachments with the shared 
     await tab.goto('https://pacletpage.test/#ref/AzureTail');
     await tab.getByRole('button', { name: 'Copy link to this page' }).click();
     assert.equal(await tab.evaluate(() => navigator.clipboard.readText()), tab.url());
-    const frame = tab.frameLocator('#frame');
     await tab.locator('#toggleFull').click();
-    const tool = frame.getByRole('link', { name: 'Feedback', exact: true });
+    const tool = tab.locator('.pp-content').getByRole('link', { name: 'Feedback', exact: true });
     await tool.click();
-    const dialog = frame.getByRole('dialog');
-    await tab.frames().find(f => f.url().includes('/page.html?')).waitForFunction(() =>
+    const dialog = tab.getByRole('dialog');
+    await tab.waitForFunction(() =>
       document.querySelector('.pp-fb-form input[name="Email"]')?.value === 'reader@example.org');
     assert.equal(await dialog.getByRole('link', { name: 'All feedback' }).getAttribute('href'), '/feedback/All');
     await dialog.getByRole('button', { name: 'Close' }).click();

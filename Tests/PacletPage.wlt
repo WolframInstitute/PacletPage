@@ -375,7 +375,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-    StringContainsQ[sidebarHTML[repositoryCatalog, <||>], "<div class=\"nav-label\">Applications</div><ul class=\"nav-tutorials\"><li><a class=\"app\" data-id=\"tutorial/Use\""],
+    StringContainsQ[sidebarHTML[repositoryCatalog, <||>], "<div class=\"pp-nav-label\">Applications</div><ul class=\"pp-nav-tutorials\"><li><a class=\"link app\" data-id=\"tutorial/Use\""],
     True,
     TestID -> "Site: a tutorial with the keyword application is an application"
 ]
@@ -420,24 +420,24 @@ VerificationTest[
             "Resource" -> "", "DocBase" -> "Documentation/", "RootGuide" -> None, "Pages" -> pages|>;
         html = PacletPageFiles[catalog, "LayoutControls" -> True, "SymbolIndex" -> True]["index.html"];
         expr = shellXML[catalog, <|
-            "Mode" -> "Expression", "Name" -> "Pub/Big", "Prefix" -> "pp-", "Title" -> "Big",
+            "Name" -> "Pub/Big", "Title" -> "Big",
             "Subtitle" -> "", "Resource" -> "", "HomeID" -> None, "ShowRootGuide" -> True,
             "StripTitleNumbers" -> True, "SymbolsRail" -> True, "Header" -> True, "Footer" -> True,
             "ShowFilter" -> True, "Filter" -> "", "LayoutControls" -> {"LeftSidebar", "RightSidebar", "Fullscreen"},
             "Current" -> "ref/Apple01", "ActiveTitle" -> "Apple01", "Notebook" -> Notebook[{}]
         |>];
-        forbidden = Cases[expr, XMLElement["script" | "select" | "option" | "template" | "noscript", _, _], Infinity];
+        forbidden = Cases[expr, XMLElement["script" | "iframe" | "template" | "noscript", _, _], Infinity];
         {
             StringContainsQ[html, "id=\"side-right\" class=\"pp-side-right indexable indexed\""],
             StringContainsQ[html, "value=\"All\" aria-label=\"Show all symbols\" aria-pressed=\"true\""],
             StringContainsQ[html, "id=\"toggleSideR\""],
             StringContainsQ[html, "id=\"splitR\""],
             StringContainsQ[html, "id=\"ppFullExit\""],
-            forbidden === {}
+            forbidden === {} && !FreeQ[expr, XMLElement["button", {___, "class" -> "symbol-index-toggle", ___}, _]]
         }
     ],
     {True, True, True, True, True, True},
-    TestID -> "Shell: A-Z symbol index is HTML-only alongside LayoutControls and keeps Expression mode free of script/select/template tags"
+    TestID -> "Shell: the streamed symbol rail and the embedded rail share controls and keep executable markup out of the notebook host"
 ]
 
 VerificationTest[
@@ -556,8 +556,8 @@ VerificationTest[
 ]
 
 VerificationTest[
-    With[{brand = Function[html, StringCases[html, "<span class=\"ver\">" ~~ v : Except["<"] ... ~~ "</span>" :> v]],
-        footer = Function[html, StringCases[html, "<footer id=\"ftr\">" ~~ f : Shortest[___] ~~ "</footer>" :> f]]},
+    With[{brand = Function[html, StringCases[html, "<span class=\"pp-ver\">" ~~ v : Except["<"] ... ~~ "</span>" :> v]],
+        footer = Function[html, StringCases[html, "<footer id=\"ftr\" class=\"pp-ftr\">" ~~ f : Shortest[___] ~~ "</footer>" :> f]]},
         {
             brand[PacletPageFiles[Append[cloudCatalog, "Version" -> "1.2.3"], "VersionLabel" -> True]["index.html"]],
             brand[PacletPageFiles[cloudCatalog, "VersionLabel" -> "preview"]["index.html"]],
@@ -608,7 +608,7 @@ VerificationTest[
             (* the head script runs before the stylesheet, so the first paint has the theme *)
             Less @@ (First[First[StringPosition[auto["index.html"], #]]] & /@ {"fallback = '", "<style>"}),
             StringContainsQ[auto["index.html"], "--pp-dark-active-bg: #481d1b; --pp-dark-active-fg: #e96459;"],
-            StringContainsQ[auto["page.html"], "html[data-theme=\"dark\"] #notebook-embed"],
+            StringContainsQ[auto["page.html"], "html.pp-notebook-page[data-theme=\"dark\"] #notebook-embed"],
             StringFreeQ[auto["index.html"] <> auto["page.html"], "`head`"]
         }
     ],
@@ -641,13 +641,13 @@ VerificationTest[
         {
             (* Automatic: the index there and off, every symbol listed, a button to turn it on *)
             {rail[html[catalog, {}]], StringFreeQ[html[catalog, {}], "<template id=\"symbol-rest\">"],
-                StringCount[html[catalog, {}], "class=\"sym\""], StringContainsQ[html[catalog, {}], "class=\"symbol-index-toggle\" aria-pressed=\"false\""]},
+                StringCount[html[catalog, {}], "class=\"link sym\""], StringContainsQ[html[catalog, {}], "class=\"symbol-index-toggle\" aria-pressed=\"false\""]},
             (* True: on from the start, opening on All, the button to turn it off *)
             {rail[html[catalog, {"SymbolIndex" -> True}]], StringContainsQ[html[catalog, {"SymbolIndex" -> True}], "value=\"All\" aria-label=\"Show all symbols\" aria-pressed=\"true\""],
                 StringContainsQ[html[catalog, {"SymbolIndex" -> True}], "class=\"symbol-index-toggle\" aria-pressed=\"true\""]},
             (* False, and a rail of 24 symbols: no index and no button *)
             {StringFreeQ[rail[html[catalog, {"SymbolIndex" -> False}]], "indexable"], StringFreeQ[html[catalog, {"SymbolIndex" -> False}], "class=\"symbol-index-toggle\""],
-                StringCount[html[catalog, {"SymbolIndex" -> False}], "class=\"sym\""]},
+                StringCount[html[catalog, {"SymbolIndex" -> False}], "class=\"link sym\""]},
             {StringFreeQ[rail[html[small, {}]], "indexable"], StringFreeQ[html[small, {}], "class=\"symbol-index-toggle\""]},
             (* the reader's choice, kept per site, applies before the rail paints *)
             StringContainsQ[html[catalog, {}], "localStorage.getItem('pp-symbol-index:' + location.pathname)"]
@@ -671,7 +671,7 @@ VerificationTest[
             cloudCatalog, Key["Pages"]];
         html = PacletPageFiles[catalog]["index.html"];
         rail = First[StringCases[html, "<nav id=\"side-right\"" ~~ Shortest[r___] ~~ "</nav>" :> r]];
-        expr = shellXML[catalog, <|"Mode" -> "Expression", "Name" -> "Pub/Name", "Prefix" -> "pp-", "Title" -> "Cloud Fixture",
+        expr = shellXML[catalog, <|"Name" -> "Pub/Name", "Title" -> "Cloud Fixture",
             "Subtitle" -> "", "Resource" -> "", "HomeID" -> "guide/Name", "ShowRootGuide" -> True, "StripTitleNumbers" -> True,
             "SymbolsRail" -> True, "Header" -> True, "Footer" -> False, "ShowFilter" -> True, "Filter" -> "",
             "Current" -> "ref/format/TTE", "ActiveTitle" -> "TTE", "Notebook" -> Notebook[{}]|>];
@@ -680,12 +680,11 @@ VerificationTest[
             StringContainsQ[html, ">Formats</div>"] && StringContainsQ[html, ">Services</div>"],
             StringContainsQ[html, "class=\"ref\" data-id=\"ref/format/TTE\""] || StringContainsQ[html, "data-id=\"ref/format/TTE\""],
             Cases[expr, XMLElement["div", {___, "class" -> "pp-nav-label", ___}, {label_String}] :> label, Infinity],
-            FirstCase[expr, XMLElement["span", {___, "class" -> "pp-meta", ___}, {m_String}] :> m, None, Infinity],
             {symbolPageQ["ref/F"], symbolPageQ["ref/format/TTE"], otherReferencePageQ["ref/format/TTE"], referenceKind["ref/message/Foo/bad"], referenceKindLabel["format"], referenceKindLabel["widget"]},
             pageResolveID[catalog, "guide/Name", "ref/format/TTE"]
         }
     ],
-    {True, True, True, {"Formats", "Services", "Symbols"}, "1 guide \[CenterDot] 1 symbol", {True, False, True, "message", "Formats", "Widgets"}, "ref/format/TTE"},
+    {True, True, True, {"Formats", "Services"}, {True, False, True, "message", "Formats", "Widgets"}, "ref/format/TTE"},
     TestID -> "Shell: a format's or a service's page is listed under its kind in the left rail, not among the symbols"
 ]
 
@@ -718,7 +717,7 @@ VerificationTest[
             repositoryCatalog, Key["Pages"]]},
         {
             StringCases[sidebarHTML[catalog, <||>], "data-id=\"" ~~ id : ("tutorial/" ~~ Except["\""] ..) ~~ "\"" :> id],
-            StringContainsQ[sidebarHTML[catalog, <||>], "<a class=\"tut stub\" data-id=\"tutorial/Zed\""]
+            StringContainsQ[sidebarHTML[catalog, <||>], "<a class=\"link tut stub\" data-id=\"tutorial/Zed\""]
         }
     ],
     {{"tutorial/Zed", "tutorial/Intro", "tutorial/Use"}, True},
@@ -828,9 +827,11 @@ VerificationTest[
 ]
 
 VerificationTest[
-    StringCases[PacletPageFiles[repositoryCatalog, "Accent" -> RGBColor[0, 0.5, 0]]["index.html"], ":root { --pp-accent: " ~~ Shortest[__] ~~ ";"],
-    {":root { --pp-accent: #008000;"},
-    TestID -> "Site: the accent color replaces the stylesheet's own"
+    With[{html = PacletPageFiles[repositoryCatalog, "Accent" -> RGBColor[0, 0.5, 0]]["index.html"]},
+        StringContainsQ[html, "style=\"--pp-accent: #008000;"] &&
+        StringContainsQ[html, "<style>" <> readAsset["shell.css"] <> "</style>"]],
+    True,
+    TestID -> "Site: the selected accent scopes to the shell and embeds the shared stylesheet byte for byte"
 ]
 
 VerificationTest[
@@ -2299,6 +2300,43 @@ localFixture[] := Module[{dir = CreateDirectory[], put},
 ];
 
 VerificationTest[
+    Module[{dir = localFixture[], catalog, defaults, file, embedded, hidden, site, without},
+        WithCleanup[
+            defaults = shellPresentation[{"Footer" -> True, "VersionLabel" -> True, "LayoutControls" -> All,
+                "FeedbackOptions" -> {"Readers" -> {"private@example.org"}}, "Source" -> "/private/path",
+                "Accent" -> RGBColor[1, 0, 0]}];
+            file = shipCatalog[dir, "Pub/Name", defaults];
+            catalog = PacletPageCatalog[File[dir]];
+            embedded = PacletPage[catalog, "ref/F"];
+            hidden = PacletPage[catalog, "ref/F", "Footer" -> False];
+            site = PacletPageFiles[catalog]["index.html"];
+            without = PacletPageFiles[catalog, "Footer" -> False]["index.html"];
+            {defaults, Lookup[catalog, "ShellOptions"], StringFreeQ[ReadString[file], {"private@example.org", "/private/path"}],
+                !FreeQ[embedded, XMLElement["footer", _, _]], !FreeQ[embedded, XMLElement["span", {"class" -> "pp-ver"}, {"v1.0.0"}]],
+                FreeQ[hidden, XMLElement["footer", _, _]], StringContainsQ[site, "<footer "], StringFreeQ[without, "<footer "]},
+            DeleteDirectory[dir, DeleteContents -> True]]
+    ],
+    {<|"Footer" -> True, "VersionLabel" -> True, "LayoutControls" -> True, "Accent" -> "#ff0000"|>,
+        <|"Footer" -> True, "VersionLabel" -> True, "LayoutControls" -> True, "Accent" -> "#ff0000"|>, True, True, True, True, True, True},
+    TestID -> "Catalog: archived presentation options drive the same chrome offline and on the site and permit explicit overrides"
+]
+
+VerificationTest[
+    Module[{dir = localFixture[], catalog, expr},
+        WithCleanup[
+            Export[FileNameJoin[{dir, "ResourceDefinition.nb"}], Notebook[{Cell["Definition", "Title"]}], "NB"];
+            catalog = PacletPageCatalog[File[dir]];
+            expr = PacletPage[catalog, "paclet:Pub/Name/resource/Name"];
+            {MatchQ[expr, _XMLElement], !FreeQ[expr, Cell["Definition", "Title", ___]],
+                MemberQ[Keys[catalog["Pages"]], "resource/Name"],
+                FreeQ[PacletPage[catalog, "DefinitionPage" -> False], "resource/Name"]},
+            DeleteDirectory[dir, DeleteContents -> True]]
+    ],
+    {True, True, True, True},
+    TestID -> "Page: an available definition notebook opens from the same rail as the cloud resource"
+]
+
+VerificationTest[
     Module[{dir = localFixture[], catalog},
         catalog = PacletPageCatalog[File[dir]];
         WithCleanup[
@@ -2319,7 +2357,7 @@ VerificationTest[
         anchors[expr_] := Cases[expr, XMLElement["a", attrs_List, kids_List] /; KeyExistsQ[Association[attrs], "data-id"] :>
             With[{a = Association[attrs]}, {xmlText[kids], a["href"], StringContainsQ[Lookup[a, "class", ""], "active"]}], Infinity];
         safeTags = {"div", "header", "nav", "main", "footer", "a", "span", "ul", "li", "details", "summary", "wbr",
-            "input", "button", "svg", "rect", "path"};
+            "input", "button", "svg", "rect", "path", "circle"};
         main = PacletPage[dir];
         symbol = PacletPage[dir, "paclet:Pub/Name/ref/F"];
         filtered = PacletPage[dir, "Filter" -> "tutorial"];
@@ -2375,7 +2413,7 @@ VerificationTest[
     {True,
         {{"Name Guide", "paclet:Pub/Name/guide/Name", True}, {"Sub Guide", "paclet:Pub/Name/guide/Sub", False},
             {"A Tutorial", "paclet:Pub/Name/tutorial/T", False}, {"F", "paclet:Pub/Name/ref/F", False}},
-        {"Guides", "Tutorials", "Symbols"}, "Name Guide", "F", True,
+        {"Tutorials"}, "Name Guide", "F", True,
         {True, True, True, True, True, True},
         {"A Tutorial"},
         {True, True, True},
@@ -2408,7 +2446,7 @@ VerificationTest[
                 (* Accent sets custom CSS variables on the shell *)
                 StringContainsQ[FirstCase[accentExpr, XMLElement["div", attrs_List, _] :> Lookup[Association[attrs], "style", ""], "", {0}], "--pp-accent: #1a66cc;"],
                 (* Filter -> False omits the filter slot *)
-                Cases[noFilter, XMLElement["div", {___, "class" -> "pp-filter-slot", ___}, _], Infinity] === {},
+                Cases[noFilter, XMLElement["input", {___, "class" -> "pp-filter", ___}, _], Infinity] === {},
                 (* VersionLabel custom and False *)
                 FirstCase[customVer, XMLElement["span", {___, "class" -> "pp-ver", ___}, {v_String}] :> v, None, Infinity],
                 Cases[noVer, XMLElement["span", {___, "class" -> "pp-ver", ___}, _], Infinity] === {},

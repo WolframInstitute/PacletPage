@@ -10,13 +10,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const assets = path.join(__dirname, '../Assets/Web');
-const shellHTML = execFileSync(process.env.WOLFRAMSCRIPT || 'wolframscript', ['-f', 'Tests/shell-fixture.wls'], {
+const generated = execFileSync(process.env.WOLFRAMSCRIPT || 'wolframscript', ['-f', 'Tests/shell-fixture.wls'], {
   cwd: path.join(__dirname, '..'), encoding: 'utf8'
-}).replace(/^[^<]*/, '');
+});
+const fixtures = JSON.parse(generated.slice(generated.indexOf('{')));
 
-function page() {
-  return '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/shell.css"></head><body>' +
-    shellHTML +
+function page(embedded = fixtures.defaults.embedded) {
+  return '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/shell.css"><style>html,body { height:100%; margin:0 }</style></head><body>' +
+    embedded +
     '<script type="module">import { mountPacletShell } from "/shell.js"; window.mountPacletShell = mountPacletShell; window.shellReady = true;</script>' +
     '</body></html>';
 }
@@ -175,7 +176,7 @@ test('The Feedback panel hands its report, files included, to onFeedback, and de
   const { attachments, ...rest } = result.report;
   assert.deepStrictEqual(rest, {
     feedback: 'The example is wrong.', where: '', expected: '', email: 'reader@example.org', title: 'Alpha',
-    view: 'built page', page: 'ref/Alpha', paclet: 'Test/Shell', feedbackUrl: 'https://feedback.test/Form'
+    view: 'built page', page: 'ref/Alpha', paclet: 'Test/Shell', feedbackUrl: 'https://shell.test/feedback/Form'
   });
   assert.strictEqual(attachments.length, 1);
   assert.match(attachments[0].name, /^screenshot-\d{8}-\d{6}\.png$/);
@@ -248,3 +249,69 @@ test('Fullscreen exit follows the page scrollport and clears the page tools', ()
     await tab.evaluate(() => { document.scrollingElement.scrollTop = document.querySelector('#stage').scrollTop = 0; });
   }
 }));
+
+test('Cloud and embedded notebooks have equivalent chrome under default and configured site options', async () => {
+  const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
+  try {
+    for (const [name, fixture] of Object.entries(fixtures)) {
+      const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      await context.route('**/*', route => {
+        const { hostname, pathname } = new URL(route.request().url());
+        if (hostname !== 'shell.test') return route.abort();
+        const body = pathname === '/embed' ? page(fixture.embedded) :
+          pathname === '/site' ? fixture.site['index.html'] : pathname === '/page.html' ? fixture.site['page.html'] : '';
+        if (pathname === '/shell.css' || pathname === '/shell.js') {
+          return route.fulfill({ path: path.join(assets, pathname.slice(1)), contentType: pathname.endsWith('js') ? 'text/javascript' : 'text/css' });
+        }
+        return route.fulfill({ contentType: 'text/html', body });
+      });
+      const embed = await context.newPage(), site = await context.newPage();
+      await embed.goto('https://shell.test/embed');
+      await embed.evaluate(() => window.mountPacletShell(document.querySelector('.pp-shell')));
+      await site.goto('https://shell.test/site#ref/Alpha');
+      await site.locator('.pp-content > .pp-pagetools').waitFor();
+      for (const theme of ['light', 'dark']) {
+        const snapshots = [];
+        for (const tab of [site, embed]) {
+          snapshots.push(await tab.evaluate(async theme => {
+            document.documentElement.dataset.theme = theme;
+            await document.fonts.ready;
+            const root = document.querySelector('.pp-shell');
+            function snapshot(node) {
+              if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+              if (['SCRIPT', 'NOSCRIPT', 'TEMPLATE'].includes(node.tagName)) return null;
+              // Navigation destinations and generated id references belong to the containing document.
+              const attrs = Object.fromEntries(Array.from(node.attributes)
+                .filter(a => ['class','role','aria-label','aria-pressed','aria-expanded','aria-current','type','data-pp-tool','data-pp-layout','data-id','viewBox','d','value','disabled'].includes(a.name))
+                .map(a => [a.name, a.value]));
+              return [node.localName, attrs, Array.from(node.childNodes, snapshot).filter(x => x !== null)];
+            }
+            const chrome = Array.from(root.children).filter(n => n.className !== 'pp-main').map(snapshot);
+            const columns = [...root.querySelector('.pp-main').children].map(n => n.matches('.pp-content')
+              ? ['content', snapshot(n.querySelector('.pp-pagetools'))] : snapshot(n));
+            const style = ['.pp-hdr','.pp-name','.pp-filter','.pp-actions','.pp-side','.pp-side-right','.pp-pagetool','.pp-ftr'].map(sel => {
+              const el = root.querySelector(sel);
+              if (!el) return null;
+              const s = getComputedStyle(el), box = el.getBoundingClientRect();
+              return [el.className, box.x, box.y, box.width, box.height, s.fontFamily, s.fontSize, s.color, s.backgroundColor];
+            });
+            return { chrome, columns, style };
+          }, theme));
+        }
+        assert.deepStrictEqual(snapshots[0], snapshots[1], name + ' ' + theme);
+      }
+      assert.equal(await embed.locator('.pp-ftr').count(), Number(name === 'configured'));
+      assert.equal(await embed.locator('.pp-ver').count(), Number(name === 'configured'));
+      for (const tab of [embed, site]) {
+        await tab.setViewportSize({ width: 700, height: 800 });
+        const trigger = tab.getByRole('button', { name: 'Symbols', exact: true });
+        await trigger.click();
+        await tab.getByRole('button', { name: 'Index by first letter' }).click();
+        assert.ok(await tab.getByRole('combobox', { name: 'First letter' }).isVisible());
+        await tab.keyboard.press('Escape');
+        assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+      }
+      await context.close();
+    }
+  } finally { await browser.close(); }
+});

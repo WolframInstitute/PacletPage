@@ -89,8 +89,8 @@ BuildPacletPageSite[dir_String, opts : OptionsPattern[]] := Block[{$deployMonito
 
 (* The catalog of a paclet's own documentation notebooks: each page rendered at
    Documentation/<kind>/<name>.html beside the site *)
-localCatalog[name_String, local_Association] := Module[{short = Last[StringSplit[name, "/"]], joined = StringDelete[name, "/"], pages, root},
-    pages = localPages[name, local];
+localCatalog[name_String, local_Association] := Module[{short = Last[StringSplit[name, "/"]], joined = StringDelete[name, "/"], record = shippedCatalog[name, local], pages, root},
+    pages = localPages[name, local, Lookup[record, "Pages", <||>]];
     root = SelectFirst[
         Join[{"guide/" <> short, "guide/" <> joined}, SortBy[Select[Keys[pages], StringStartsQ[#, "guide/"] &], guideKey[pages[#]] &]],
         StringQ[#] && KeyExistsQ[pages, #] &,
@@ -103,7 +103,8 @@ localCatalog[name_String, local_Association] := Module[{short = Last[StringSplit
         "Resource" -> "",
         "DocBase" -> "Documentation/",
         "RootGuide" -> root,
-        "Pages" -> pages
+        "Pages" -> pages,
+        If[AssociationQ[record["ShellOptions"]], "ShellOptions" -> shellPresentation[Normal[record["ShellOptions"]]], Nothing]
     |>
 ];
 
@@ -112,8 +113,8 @@ localCatalog[name_String, local_Association] := Module[{short = Last[StringSplit
    notebook has the size and date this user's cache records takes the cached entry; the others are
    read and enter the cache. So a paclet's catalog opens in about a second when its build shipped
    one, and after its first reading otherwise, in any kernel. *)
-localPages[name_String, local_Association] := Module[
-    {shipped = shippedCatalog[name, local], cacheFile = catalogCacheFile[name, local], cache, fresh = <||>, stamp, root, pages},
+localPages[name_String, local_Association, shipped_Association] := Module[
+    {cacheFile = catalogCacheFile[name, local], cache, fresh = <||>, stamp, root, pages},
     cache = If[StringQ[cacheFile], Replace[readCatalogJSON[cacheFile], Except[_Association] -> <||>], <||>];
     root = If[local === <||>, None, documentationRoot[First[Values[local]]]];
     stamp[file_] := {FileByteCount[file], Round[10^6 AbsoluteTime[FileDate[file]]]};
@@ -148,15 +149,16 @@ documentationRoot[file_String] := With[{parts = FileNameSplit[file]},
 shippedCatalog[name_String, local_Association] := With[{root = If[local === <||>, None, documentationRoot[First[Values[local]]]]},
     If[ ! StringQ[root] || ! FileExistsQ[FileNameJoin[{root, $shippedCatalogName}]], <||>,
         Replace[readCatalogJSON[FileNameJoin[{root, $shippedCatalogName}]], {
-            shipped_Association /; Lookup[shipped, "Format", None] === $catalogFormat && Lookup[shipped, "Name", None] === name && AssociationQ[shipped["Pages"]] :> shipped["Pages"],
+            shipped_Association /; Lookup[shipped, "Format", None] === $catalogFormat && Lookup[shipped, "Name", None] === name && AssociationQ[shipped["Pages"]] :> shipped,
             _ -> <||>}]]];
 
 (* The catalog of a built paclet's notebooks shipped beside them, so that an install of the paclet
    opens its catalog without reading them: the file written, or None. *)
-shipCatalog[builtRoot_String, name_String] := Module[{local = localDocumentation[builtRoot], root},
+shipCatalog[builtRoot_String, name_String, presentation_Association : <||>] := Module[{local = localDocumentation[builtRoot], root},
     root = If[local === <||>, None, documentationRoot[First[Values[local]]]];
     If[ ! StringQ[root], Return[None, Module]];
     Export[FileNameJoin[{root, $shippedCatalogName}], <|"Format" -> $catalogFormat, "Name" -> name,
+        If[presentation === <||>, Nothing, "ShellOptions" -> presentation],
         "Pages" -> Association[KeyValueMap[relativePath[root, #2] -> <|"Size" -> FileByteCount[#2], "Page" -> localPage[name, #1, #2]|> &, local]]|>, "RawJSON", "Compact" -> True]
 ];
 

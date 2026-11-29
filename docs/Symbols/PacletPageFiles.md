@@ -120,7 +120,7 @@ catalog = PacletPageCatalog["Wolfram/AccessibleColors"];
 The version it is published at, which the header shows under the site's name:
 
 ```wl
-PacletPageFiles[catalog, "VersionLabel" -> True]["index.html"] // StringCases["<span class=\"ver\">" ~~ Shortest[__] ~~ "</span>"]
+PacletPageFiles[catalog, "VersionLabel" -> True]["index.html"] // StringCases["<span class=\"pp-ver\">" ~~ Shortest[__] ~~ "</span>"]
 ```
 
 ### Footer

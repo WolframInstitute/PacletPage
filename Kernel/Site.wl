@@ -104,24 +104,21 @@ railPage[page_Association] := If[ overviewQ[page] && ! StringContainsQ[page["Tit
 (* HTML serialization wrappers over Shell.wl's unified XMLElement rail builders *)
 sidebarHTML[catalog_Association, notebooks_Association, rootGuide_ : True, strip_ : True] :=
     xmlToHTML[leftRailXML[catalog, <|
-        "Mode" -> "HTML", "Name" -> catalog["Name"], "Prefix" -> "", "Notebooks" -> notebooks,
+        "Name" -> catalog["Name"], "LinkPrefix" -> "#", "Notebooks" -> notebooks,
         "HomeID" -> catalog["RootGuide"], "ShowRootGuide" -> TrueQ[rootGuide],
-        "StripTitleNumbers" -> TrueQ[strip], "Filter" -> "", "Current" -> None,
-        "IncludeSymbols" -> False, "GuidesHeading" -> False
+        "StripTitleNumbers" -> TrueQ[strip], "Filter" -> "", "Current" -> None
     |>]];
 
 symbolRailSlots[catalog_Association, notebooks_Association, enabled_ : True, index_ : Automatic] :=
-    htmlSymbolsRailParts[catalog, <|
-        "Mode" -> "HTML", "Name" -> Lookup[catalog, "Name", ""], "Prefix" -> "", "Notebooks" -> notebooks,
+    symbolRailParts[catalog, <|
+        "DocumentIDs" -> True, "StreamSymbols" -> True, "Name" -> Lookup[catalog, "Name", ""], "LinkPrefix" -> "#", "Notebooks" -> notebooks,
         "SymbolsRail" -> TrueQ[enabled], "SymbolIndex" -> index, "Resource" -> Lookup[catalog, "Resource", ""],
         "Filter" -> "", "Current" -> None
     |>]["Slots"];
 
 symbolsHTML[catalog_Association, notebooks_Association] :=
-    xmlToHTML[symbolsRailXML[catalog, <|
-        "Mode" -> "HTML", "Name" -> catalog["Name"], "Prefix" -> "", "Notebooks" -> notebooks,
-        "Filter" -> "", "Current" -> None
-    |>]];
+    xmlToHTML[symbolRailParts[catalog, <|"Name" -> catalog["Name"], "LinkPrefix" -> "#",
+        "Notebooks" -> notebooks, "SymbolIndex" -> False|>]["List"]];
 
 (* ==================== notebooks ==================== *)
 
@@ -261,6 +258,18 @@ Options[PacletPageFiles] = {
     "SymbolIndex" -> Automatic
 };
 
+(* Only public display options go into the archive catalog. Deployment options may contain
+   account settings, paths or callbacks. Store ordinary JSON values that an offline host can read. *)
+shellPresentation[rules_List] := Association @ Cases[FilterRules[rules, {
+    "Title", "Subtitle", "Accent", "Filter", "SymbolsRail", "SymbolIndex", "ResourceLink",
+    "AllFeedbackLink", "VersionLabel", "Footer", "RootGuide", "StripTitleNumbers", "LayoutControls",
+    "ViewSource", "DarkMode", "Feedback", "DefinitionPage", "Home"
+}] /. {
+    HoldPattern["Accent" -> color_?ColorQ] :> ("Accent" -> cssColor[color]),
+    HoldPattern["LayoutControls" -> All] -> ("LayoutControls" -> True),
+    HoldPattern[key_ -> None] :> (key -> If[MemberQ[{"Subtitle", "VersionLabel"}, key], "", False])
+}, HoldPattern[_String -> (_String | True | False | {___String})]];
+
 (* "DarkMode": Automatic follows the reader's system setting, True starts dark, False keeps the
    site light; with either of the first two the header has a button that switches, and the reader's
    choice is kept for every PacletPage site on the cloud, which share one origin *)
@@ -295,12 +304,10 @@ themeHeadScript[default_String] := StringJoin[
 (* The label under the site's name: the version given, or with True the catalog's "Version", the
    paclet's published version; none otherwise. *)
 versionLabel[label_String, _] := label;
-versionLabel[True, catalog_Association] := Replace[Lookup[catalog, "Version", None], Except[_String] -> None];
+versionLabel[True | Automatic, catalog_Association] := Replace[Lookup[catalog, "Version", None], Except[_String] -> None];
 versionLabel[_, _] := None;
 
-brandHTML[title_String, label_] := xmlToHTML[brandNameXML[title, label, "", False]];
-
-footerHTML[version_] := xmlToHTML[footerXML[<|"Mode" -> "HTML", "PacletPageVersion" -> version|>]];
+shellResourceLabel[catalog_] := Switch[catalog["Kind"], "Repository", "Paclet Repository", "Local" /; Lookup[catalog, "Resource", ""] =!= "", "Open page", _, "Resource page"];
 
 PacletPageFiles::accent = "`1` is not a color; give a color or a hex string such as \"#dd1100\".";
 PacletPageFiles::home = "`1` is not a home page; use \"Definition\", \"RootGuide\", \"Resource\" or Automatic.";
@@ -311,8 +318,11 @@ PacletPageFiles::symbolindex = "`1` is not a SymbolIndex setting; use Automatic,
 
 PacletPageFiles[catalog_, opts : OptionsPattern[]] /; ! catalogQ[catalog] := (Message[PacletPageFiles::catalog, catalog]; $Failed);
 
-PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
-    {catalog, title, subtitle, accent, home, mail, controls, theme, index, prefix, notebooks, routes, kind, page, shellConfig, pageConfig, css, shellCSS, shellJS},
+PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] :=
+    siteFiles[site, opts, Sequence @@ FilterRules[Normal[Lookup[site, "ShellOptions", <||>]], Options[PacletPageFiles]]];
+
+siteFiles[site_, opts : OptionsPattern[PacletPageFiles]] := Module[
+    {catalog, title, subtitle, accent, home, mail, controls, theme, index, prefix, notebooks, routes, kind, page, shellConfig, pageConfig, shellCSS, shellJS},
     (* the definition notebook is a page of the site unless "DefinitionPage" -> False *)
     catalog = If[ TrueQ[OptionValue["DefinitionPage"]], site, MapAt[KeySelect[! StringStartsQ[#, "resource/"] &], site, Key["Pages"]]];
     title = Replace[OptionValue["Title"], Automatic -> catalog["Title"]];
@@ -383,12 +393,6 @@ PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
         "thanks" -> Replace[OptionValue["FeedbackThanks"], Except[_String] -> ""],
         "theme" -> theme
     |>;
-    (* the stylesheet's first rule holds the colors made from the accent, for the light theme and
-       the dark one *)
-    css = StringReplace[readAsset["site.css"], RegularExpression["^:root \\{[^}]*\\}"] ->
-        ":root { --pp-accent: " <> accent <> "; --pp-active-bg: " <> cssTintHex[accent, 0.92] <>
-        "; --pp-active-fg: " <> accent <> "; --pp-dark-active-bg: " <> cssMixHex[accent, "#1e2023", 0.78] <>
-        "; --pp-dark-active-fg: " <> cssMixHex[accent, "#ffffff", 0.35] <> "; }", 1];
     shellCSS = readAsset["shell.css"];
     shellJS = readAsset["shell.js"];
     <|
@@ -400,16 +404,20 @@ PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
                 Pick[{"no-filter", "no-symbols", "no-resource-link"}, ! TrueQ[OptionValue[#]] & /@ {"Filter", "SymbolsRail", "ResourceLink"}],
                 If[TrueQ[OptionValue["Footer"]], {"with-footer"}, {}]
             ], " "],
-            "css" -> StringJoin[shellCSS, "\n", css],
+            "css" -> shellCSS,
             "body" -> xmlToHTML[shellXML[catalog, <|
-                "Mode" -> "HTML",
+                "DocumentIDs" -> True, "StreamSymbols" -> True, "LinkPrefix" -> "#",
+                "Content" -> {
+                    XMLElement["div", {"id" -> "loading", "class" -> "pp-loading"}, {"Loading..."}],
+                    XMLElement["iframe", {"id" -> "frame", "class" -> "pp-frame", "title" -> "documentation"}, {}]
+                },
                 "Name" -> catalog["Name"],
-                "Prefix" -> "",
+                "Accent" -> accent,
                 "Title" -> title,
                 "Subtitle" -> If[subtitle === "" || subtitle === None, "", subtitle],
                 "VersionTag" -> versionLabel[OptionValue["VersionLabel"], catalog],
-                "Resource" -> catalog["Resource"],
-                "ResourceLabel" -> Switch[kind, "cloud", "Resource page", "local", "Open page", _, "Paclet Repository"],
+                "Resource" -> Replace[OptionValue["ResourceLink"], {True | Automatic :> SelectFirst[{catalog["Resource"], Lookup[catalog, "URL", ""]}, StringQ[#] && # =!= "" &, ""], u_String :> u, _ -> ""}],
+                "ResourceLabel" -> shellResourceLabel[catalog],
                 "Notebooks" -> notebooks,
                 "HomeID" -> catalog["RootGuide"],
                 "ShowRootGuide" -> TrueQ[OptionValue["RootGuide"]],
@@ -422,8 +430,7 @@ PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
                 "Footer" -> TrueQ[OptionValue["Footer"]],
                 "PacletPageVersion" -> $pacletPageVersion,
                 "Filter" -> "",
-                "Current" -> None,
-                "GuidesHeading" -> False
+                "Current" -> None
             |>]],
             "config" -> toJSON[shellConfig],
             "js" -> StringJoin[shellJS, "\n", readAsset["site.js"]]
@@ -432,6 +439,8 @@ PacletPageFiles[site_?catalogQ, opts : OptionsPattern[]] := Module[
             "title" -> esc[title],
             "head" -> themeHeadScript[theme],
             "accent" -> accent,
+            "tools" -> xmlToHTML[Replace[pageToolsXML[<|"Name" -> catalog["Name"]|>],
+                XMLElement[tag_, attrs_, children_] :> XMLElement[tag, Append[attrs, "hidden" -> "hidden"], children]]],
             "shellCSS" -> shellCSS,
             "shellJS" -> shellJS,
             "config" -> toJSON[pageConfig]

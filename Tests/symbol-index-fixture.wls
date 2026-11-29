@@ -10,6 +10,8 @@ names = Join[{
 pages = AssociationMap[Function[id, With[{name = StringDrop[id, 4]}, <|
     "Kind" -> "ref", "Name" -> name, "Title" -> name, "Keywords" -> If[name === "$Version", {"package setting"}, {}],
     "Guides" -> {}, "HTML" -> "./" <> id <> ".html", "Notebook" -> "./" <> id <> ".nb"|>]], "ref/" <> # & /@ names];
+pages = Append[pages, "guide/Home" -> <|"Kind" -> "guide", "Name" -> "Home", "Title" -> "Index guide",
+    "Keywords" -> {}, "Guides" -> {}, "HTML" -> "./guide/Home.html", "Notebook" -> "./guide/Home.nb"|>];
 catalog = <|"Name" -> "Test/Index", "Kind" -> "Local", "Title" -> "Index", "RootGuide" -> "guide/Home",
     "Resource" -> "./home.html", "DocBase" -> "./", "Pages" -> pages|>;
 files = PacletPageFiles[catalog, "SiteURL" -> "https://pacletpage.test/", "FeedbackURL" -> "/feedback/Form",

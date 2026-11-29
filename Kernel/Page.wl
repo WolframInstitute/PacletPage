@@ -12,13 +12,17 @@ Options[PacletPage] = {
     "Filter" -> "",
     "StripTitleNumbers" -> True,
     "SymbolsRail" -> True,
+    "SymbolIndex" -> Automatic,
+    "DarkMode" -> Automatic,
     "Header" -> True,
-    "Footer" -> True,
+    "Footer" -> False,
     "Title" -> Automatic,
     "Subtitle" -> Automatic,
     "Accent" -> Automatic,
-    "VersionLabel" -> Automatic,
+    "VersionLabel" -> False,
     "RootGuide" -> Automatic,
+    "DefinitionPage" -> True,
+    "Home" -> Automatic,
     "ResourceLink" -> Automatic,
     "LayoutControls" -> True,
     "ViewSource" -> True,
@@ -40,9 +44,27 @@ PacletPage[spec_, opts : OptionsPattern[]] := Replace[spec, {
 }];
 
 PacletPage[spec_, page : (_String | Automatic), opts : OptionsPattern[]] := Module[
-    {controls, accentOpt, accent, viewOpt, view, dir, catalog, pages, rootOpt, showRootGuide, homeID, id,
+    {catalog, dir},
+    catalog = If[ catalogQ[spec],
+        spec,
+        dir = pagePacletDirectory[spec];
+        If[ ! StringQ[dir] || ! DirectoryQ[dir],
+            Return[Failure["PacletNotFound", <|
+                "MessageTemplate" -> "No paclet was found for `1`.",
+                "MessageParameters" -> {spec},
+                "Spec" -> spec
+            |>], Module]
+        ];
+        pageLocalCatalog[dir]
+    ];
+    If[ FailureQ[catalog], Return[catalog, Module]];
+    pageFromCatalog[catalog, page, opts, Sequence @@ Normal[Lookup[catalog, "ShellOptions", <||>]]]
+];
+
+pageFromCatalog[input_Association, page_, opts : OptionsPattern[PacletPage]] := Module[
+    {catalog = input, controls, accentOpt, accent, viewOpt, view, pages, rootOpt, showRootGuide, homeID, startID, id,
         file, srcSpec, srcFile, srcType, nb, filterOpt, showFilter, filter, strip, title, subtitle,
-        version, versionTag, desc, activeTitle, mail, resourceURL, showSource, fbURL, showFeedback},
+        versionTag, index, theme, activeTitle, mail, resourceURL, showSource, fbURL, showFeedback},
     controls = normalizeLayoutControls[OptionValue["LayoutControls"]];
     If[ controls === $Failed,
         Return[Failure["InvalidOption", <|
@@ -76,19 +98,7 @@ PacletPage[spec_, page : (_String | Automatic), opts : OptionsPattern[]] := Modu
             "Value" -> viewOpt
         |>], Module]
     ];
-    catalog = If[ catalogQ[spec],
-        spec,
-        dir = pagePacletDirectory[spec];
-        If[ ! StringQ[dir] || ! DirectoryQ[dir],
-            Return[Failure["PacletNotFound", <|
-                "MessageTemplate" -> "No paclet was found for `1`.",
-                "MessageParameters" -> {spec},
-                "Spec" -> spec
-            |>], Module]
-        ];
-        pageLocalCatalog[dir]
-    ];
-    If[ FailureQ[catalog], Return[catalog, Module]];
+    If[!TrueQ[OptionValue["DefinitionPage"]], catalog = MapAt[KeySelect[!StringStartsQ[#, "resource/"] &], catalog, Key["Pages"]]];
     pages = catalog["Pages"];
     rootOpt = OptionValue["RootGuide"];
     showRootGuide = (rootOpt =!= False);
@@ -97,7 +107,8 @@ PacletPage[spec_, page : (_String | Automatic), opts : OptionsPattern[]] := Modu
         r_String /; KeyExistsQ[pages, "guide/" <> r] :> "guide/" <> r,
         _ :> pageDefaultHome[catalog]
     }];
-    id = pageResolveID[catalog, homeID, page];
+    startID = If[MemberQ[{Automatic, "Definition"}, OptionValue["Home"]] && definitionID[catalog] =!= None, definitionID[catalog], homeID];
+    id = pageResolveID[catalog, startID, page];
     If[ ! StringQ[id] || ! KeyExistsQ[pages, id],
         Return[Failure["PacletPageNotFound", <|
             "MessageTemplate" -> "`1` has no documentation page `2`.",
@@ -137,16 +148,15 @@ PacletPage[spec_, page : (_String | Automatic), opts : OptionsPattern[]] := Modu
     filter = If[StringQ[filterOpt], filterOpt, ""];
     strip = TrueQ[OptionValue["StripTitleNumbers"]];
     subtitle = Replace[OptionValue["Subtitle"], {
-        Automatic :> pageSubtitle[catalog["Name"]],
+        Automatic :> publisherLabel[catalog["Name"]],
         None | "" -> ""
     }];
-    version = Replace[Lookup[catalog, "Version", ""], Except[_String] -> ""];
-    versionTag = Replace[OptionValue["VersionLabel"], {
-        Automatic | True :> If[version =!= "", version, None],
-        label_String /; label =!= "" :> label,
-        _ -> None
-    }];
-    desc = Replace[Lookup[catalog, "Description", ""], Except[_String] -> ""];
+    versionTag = versionLabel[OptionValue["VersionLabel"], catalog];
+    index = siteSymbolIndex[OptionValue["SymbolIndex"]];
+    theme = siteTheme[OptionValue["DarkMode"]];
+    If[index === $Failed || theme === $Failed, Return[Failure["InvalidOption", <|
+        "MessageTemplate" -> "SymbolIndex and DarkMode take Automatic, True or False."
+    |>], Module]];
     activeTitle = If[strip, shownPage[pages[id]]["Title"], pages[id]["Title"]];
     resourceURL = Replace[OptionValue["ResourceLink"], {
         False | None -> "",
@@ -164,19 +174,17 @@ PacletPage[spec_, page : (_String | Automatic), opts : OptionsPattern[]] := Modu
         other_ :> TrueQ[other]
     }];
     shellXML[catalog, <|
-        "Mode" -> "Expression",
         "Name" -> catalog["Name"],
-        "Prefix" -> "pp-",
         "Title" -> title,
         "Subtitle" -> subtitle,
         "Accent" -> accent,
-        "Version" -> version,
         "VersionTag" -> versionTag,
-        "Description" -> desc,
         "Resource" -> resourceURL,
-        "ResourceLabel" -> "Resource page",
+        "ResourceLabel" -> shellResourceLabel[catalog],
+        "SymbolIndex" -> index,
+        "Theme" -> theme,
         "HomeID" -> homeID,
-        "BrandHomeID" -> If[StringQ[homeID], homeID, id],
+        "BrandURL" -> "paclet:" <> catalog["Name"] <> "/" <> If[StringQ[startID], startID, id],
         "ShowRootGuide" -> showRootGuide,
         "StripTitleNumbers" -> strip,
         "SymbolsRail" -> TrueQ[OptionValue["SymbolsRail"]],
@@ -198,8 +206,7 @@ PacletPage[spec_, page : (_String | Automatic), opts : OptionsPattern[]] := Modu
         "FeedbackEmailTemplate" -> mail,
         "FeedbackThanks" -> Replace[OptionValue["FeedbackThanks"], Except[_String] -> ""],
         "AllFeedbackLink" -> TrueQ[OptionValue["AllFeedbackLink"]],
-        "LayoutControls" -> controls,
-        "GuidesHeading" -> True
+        "LayoutControls" -> controls
     |>]
 ];
 
@@ -319,7 +326,9 @@ pageLocalCatalog[dir_String] := Module[{files, stamp, cached, catalog},
         Length[files],
         Max[0, fileUnixTime /@ Values[files]],
         fileUnixTime[FileNameJoin[{dir, "PacletInfo.wl"}]],
-        fileUnixTime[FileNameJoin[{dir, "PacletInfo.m"}]]
+        fileUnixTime[FileNameJoin[{dir, "PacletInfo.m"}]],
+        fileUnixTime[FileNameJoin[{dir, "ResourceDefinition.nb"}]],
+        fileUnixTime[FileNameJoin[{documentationRoot[First[Values[files]]], $shippedCatalogName}]]
     };
     cached = Lookup[$pageCatalogCache, dir, None];
     If[ AssociationQ[cached] && Lookup[cached, "Stamp", None] === stamp,
@@ -348,11 +357,9 @@ pageDefaultHome[catalog_Association] := Module[{pages = catalog["Pages"], root =
 pageResolveID[_, homeID_, Automatic] := homeID;
 pageResolveID[catalog_Association, _, uri_String /; StringStartsQ[uri, "paclet:"]] :=
     Replace[{uriPageID[catalog["Name"], uri]}, {{id_String} :> id, _ -> None}];
-pageResolveID[_, _, id_String /; StringMatchQ[id, ("guide" | "ref" | "tutorial") ~~ "/" ~~ (Except["/"] ..) ~~ (("/" ~~ (Except["/"] ..)) ...)]] := id;
+pageResolveID[_, _, id_String /; StringMatchQ[id, ("guide" | "ref" | "tutorial" | "resource") ~~ "/" ~~ (Except["/"] ..) ~~ (("/" ~~ (Except["/"] ..)) ...)]] := id;
 pageResolveID[catalog_Association, _, name_String] := SelectFirst[
     {"ref/" <> name, "guide/" <> name, "tutorial/" <> name},
     KeyExistsQ[catalog["Pages"], #] &,
     "ref/" <> name
 ];
-
-pageSubtitle[name_String] := If[StringContainsQ[name, "/"], publisherLabel[name], ""];

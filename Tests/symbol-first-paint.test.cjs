@@ -43,7 +43,7 @@ test('The streamed shell paints All and its first batch before the catalogs, scr
     const page = await browser.newPage({ viewport: { width: 1200, height: 850 } });
     await page.route('https://www.wolframcdn.com/**', route => route.abort());
     await page.goto('http://127.0.0.1:' + server.address().port + '/', { waitUntil: 'commit' });
-    await page.waitForFunction(() => document.querySelector('.nav-symbols > :nth-child(45)'));
+    await page.waitForFunction(() => document.querySelector('.pp-nav-symbols > :nth-child(45)'));
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
     async function checkFirstBatch() {
@@ -52,7 +52,7 @@ test('The streamed shell paints All and its first batch before the catalogs, scr
       assert.ok(await rail.getByLabel('Symbol group').isHidden());
       assert.equal(await rail.getByRole('status').innerText(), 'All · 63 symbols');
       assert.equal(await rail.locator('.symbol-total').innerText(), '63');
-      assert.equal(await rail.locator('.nav-symbols > li').count(), 45);
+      assert.equal(await rail.locator('.pp-nav-symbols > li').count(), 45);
       const first = rail.getByRole('link', { name: 'Apple01' });
       assert.ok(await first.isVisible());
       return (await first.boundingBox()).y;
@@ -60,7 +60,7 @@ test('The streamed shell paints All and its first batch before the catalogs, scr
 
     const initialTop = await checkFirstBatch();
     assert.equal(await page.evaluate(() => typeof window.ppSite), 'undefined');
-    assert.ok(await page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length > 0));
+    await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0, null, { timeout: 5000 });
     // Hold the shell a second time after every catalog byte and before its script.
     response.write(html.slice(railEnd, script));
     await page.waitForFunction(() => !!document.querySelector('#symbol-rest'));
@@ -78,7 +78,7 @@ test('The streamed shell paints All and its first batch before the catalogs, scr
       await page.setViewportSize({ width: 1200, height: action === 'letter picker' ? 530 : 850 });
       await page.goto('http://127.0.0.1:' + server.address().port + '/', { waitUntil: 'commit' });
       const rail = page.locator('#side-right');
-      await rail.locator('.nav-symbols > :nth-child(45)').waitFor();
+      await rail.locator('.pp-nav-symbols > :nth-child(45)').waitFor();
       if (action === 'letter button') await rail.getByRole('button', { name: 'Jump to Z' }).click();
       if (action === 'more') await rail.getByRole('button', { name: 'Show 18 more' }).click();
       if (action === 'letter picker') await rail.getByRole('combobox', { name: 'First letter' }).selectOption('$');
@@ -88,7 +88,7 @@ test('The streamed shell paints All and its first batch before the catalogs, scr
       }
       response.end(html.slice(railEnd));
       await page.waitForFunction(() => !!window.ppSite);
-      const rows = rail.locator('.nav-symbols > li');
+      const rows = rail.locator('.pp-nav-symbols > li');
       if (action === 'letter button') assert.deepEqual(await rows.allTextContents(), ['Zebra']);
       if (action === 'letter picker') assert.deepEqual(await rows.allTextContents(), ['$Setting']);
       if (action === 'more') assert.equal(await rows.count(), 63);
