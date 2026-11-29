@@ -126,7 +126,10 @@
   function changeView(detail) {
     remember(detail.nextView);
     params.set('v', detail.nextView);
-    if (site) location.replace('?' + params.toString()); else location.search = '?' + params.toString();
+    // The toolbar invokes this callback from the outer shell. Resolve against the frame's own
+    // URL so the browser cannot load the outer shell's path into the frame.
+    if (site) location.replace(new URL('?' + params.toString(), location.href).href);
+    else location.search = '?' + params.toString();
   }
   if (hasSource) {
     toggle.dataset.view = view;

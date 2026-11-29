@@ -317,6 +317,36 @@ test('Cloud and embedded notebooks have equivalent chrome under default and conf
   } finally { await browser.close(); }
 });
 
+test('View source keeps the published site shell and switches notebooks in its frame', async () => {
+  const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
+  try {
+    const tab = await browser.newPage();
+    const files = fixtures.defaults.site;
+    await tab.route('**/*', route => {
+      const { hostname, pathname } = new URL(route.request().url());
+      if (hostname !== 'shell.test') return route.abort();
+      const body = pathname === '/site' ? files['index.html'] :
+        pathname === '/page.html' ? files['page.html'] :
+        pathname.endsWith('.nb') ? '<div class="notebook-html">' + pathname + '</div>' : '';
+      return route.fulfill({ contentType: 'text/html', body });
+    });
+    const url = 'https://shell.test/site#ref/Alpha';
+    await tab.goto(url);
+    const frame = await (await tab.locator('#frame').elementHandle()).contentFrame();
+    const notebook = path => frame.locator('#notebook-embed').getByText(path, { exact: true });
+    await notebook('/ref/Alpha.nb').waitFor();
+    const checkView = async (button, view, path) => {
+      await tab.getByRole('button', { name: button, exact: true }).click();
+      await frame.waitForURL(u => u.pathname === '/page.html' && u.searchParams.get('v') === view, { timeout: 5000 });
+      await notebook(path).waitFor();
+      assert.equal(new URL(frame.url()).searchParams.get('p'), 'ref/Alpha');
+      assert.equal(tab.url(), url);
+      assert.equal(await frame.locator('.pp-shell').count(), 0);
+    };
+    await checkView('View source', 'source', '/source/ref/Alpha.nb');
+    await checkView('View built page', 'built', '/ref/Alpha.nb');
+  } finally { await browser.close(); }
+});
 
 test('Auto clears the published site theme override and follows system changes in the shell and frame', async () => {
   const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
