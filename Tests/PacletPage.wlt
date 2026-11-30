@@ -3635,6 +3635,27 @@ VerificationTest[
 ]
 
 VerificationTest[
+    Module[{file = FileNameJoin[{$TemporaryDirectory, CreateUUID["symbols-"] <> ".nb"}], key, original},
+        Export[file, "Notebook[{Cell[BoxData[RowBox[{\"f\", \"[\", \"1\", \"]\"}]], \"Input\"]}]", "Text"];
+        key[symbols_List] := With[{pinned = pinRules["Pub/Sym", symbols]},
+            Block[{$transform = newTransform["/no/cache", transformContext[{}, pinned], {}, pinned, {}]},
+                transformKey[file, None, {}, <||>]]];
+        original = key[{"PubSym`f"}];
+        WithCleanup[
+            {
+                original === key[{"PubSym`f", "PubSym`g"}],
+                original =!= key[{"PubSym`g"}],
+                original =!= key[{"PubSym`f", "PubSym`Nested`f"}],
+                original === key[{"PubSym`g", "PubSym`f"}]
+            },
+            DeleteFile[file]
+        ]
+    ],
+    {True, True, True, True},
+    TestID -> "Deploy: a transform follows the page's own declarations across catalog changes"
+]
+
+VerificationTest[
     Module[{calls = 0, result},
         result = Block[{$cloudCopyPauses = {0, 0}, $cloudCopyTime = {1, 0},
                 CopyFile = Function[{from, to, opt}, calls++; If[calls === 1, Pause[10]]; CloudObject["https://c.example/obj/u/x"]]},

@@ -2253,18 +2253,23 @@ installDependencyLinkRule[rule_] := (
     DownValues[PacletResource`Notebooks`Private`makeEmbeddedPackageLink] = Prepend[DownValues[PacletResource`Notebooks`Private`makeEmbeddedPackageLink], rule]
 );
 
-(* what a page's transform is made with: the symbols' rules, which name the paclet's version, only for
-   a page that holds one of its declared symbols' names, as the transform makes boxes of those alone;
-   a page that holds none, and every page of a paclet that declares no symbols, keeps its transform
-   when the paclet's version changes *)
+(* The clipboard form and declared symbols affect a page only where they make its symbol boxes.
+   Key a parsed page by the declarations it can display. Keep the entire rule for a notebook
+   that could not be read. *)
 transformPageContext[held_] := With[{context = $transform["Context"], names = Lookup[$transform, "SymbolNames", <||>]},
-    If[ Length[names] === 0 || MatchQ[held, _HoldComplete] && ! showsSymbolQ[held, names], Take[context, UpTo[3]], context]
+    Which[
+        names === <||>, Take[context, UpTo[3]],
+        ! MatchQ[held, _HoldComplete], context,
+        True, With[{shown = shownSymbols[held, names]},
+            If[ shown === {}, Take[context, UpTo[3]], Append[Take[context, UpTo[4]], shown]]]
+    ]
 ];
-showsSymbolQ[held_, names_Association] := AnyTrue[Cases[held, s_String :> s, Infinity], KeyExistsQ[names, #] &];
+shownSymbols[held_HoldComplete, names_Association] := Union @ Catenate @ Cases[held,
+    s_String /; KeyExistsQ[names, s] :> names[s], Infinity];
 
-(* the names, full and short, of the symbols the pin rules declare *)
+(* A full or short name on the page can refer to each of these declarations. *)
 transformSymbolNames[pinned_List] := With[{full = Union[Flatten[Cases[pinned, (Rule | RuleDelayed)[_, s : {___String}] :> s]]]},
-    AssociationThread[Union[full, Map[Last[StringSplit[#, "`"], #] &, full]] -> True]
+    GroupBy[Catenate[Function[s, {s -> s, Last[StringSplit[s, "`"], s] -> s}] /@ full], First -> Last, DeleteDuplicates]
 ];
 
 (* a page's links into the paclet, each with whether a page is there for it, which is all the
@@ -3837,7 +3842,7 @@ transformContext[symbolRules_List, pinned_List] := {
 
 (* a digest of the definitions the transform of a page runs, and of those its key is made by *)
 transformCode[] := digest[List @@ Map[Function[s, {OwnValues[s], DownValues[s], SubValues[s]}, HoldAllComplete], Hold[
-    transformRule, transformPages, transformFiles, $pageTransform, transformKey, transformFile, pacletLinks, heldNotebook, transformPageContext, showsSymbolQ,
+    transformRule, transformPages, transformFiles, $pageTransform, transformKey, transformFile, pacletLinks, heldNotebook, transformPageContext, shownSymbols, transformSymbolNames,
     orangeLinkRule, installDeployFixes, withoutNoise, withoutLocalNumbers, localQ, localKey, localName, $localNamePattern,
     $buildNoise, $frontEndNoise
 ]]];
