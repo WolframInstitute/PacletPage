@@ -2267,9 +2267,11 @@ transformPageContext[held_] := With[{context = $transform["Context"], names = Lo
 shownSymbols[held_HoldComplete, names_Association] := Union @ Catenate @ Cases[held,
     s_String /; KeyExistsQ[names, s] :> names[s], Infinity];
 
-(* A full or short name on the page can refer to each of these declarations. *)
-transformSymbolNames[pinned_List] := With[{full = Union[Flatten[Cases[pinned, (Rule | RuleDelayed)[_, s : {___String}] :> s]]]},
-    GroupBy[Catenate[Function[s, {s -> s, Last[StringSplit[s, "`"], s] -> s}] /@ full], First -> Last, DeleteDuplicates]
+(* The pin rules return the same symbol list. Keep each name's count, since duplicate
+   declarations affect the clipboard form that the stock transform chooses. *)
+transformSymbolNames[pinned_List] := With[{symbols = FirstCase[pinned, (Rule | RuleDelayed)[_, s : {___String}] :> s, {}]},
+    GroupBy[Catenate @ KeyValueMap[Function[{name, count},
+        {{name, {name, count}}, {Last[StringSplit[name, "`"], name], {name, count}}}], Counts[symbols]], First -> Last, DeleteDuplicates]
 ];
 
 (* a page's links into the paclet, each with whether a page is there for it, which is all the
