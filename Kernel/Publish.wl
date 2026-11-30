@@ -2361,9 +2361,9 @@ staleDocumentation[relatives_List, written_List] := Select[relatives,
 (* The copy-to-clipboard form of a documented symbol on the resource page. The stock boxes paste
    PacletSymbol[<the resource's URL>, symbol], which a kernel resolves by looking the URL up as a
    paclet name and never finding it, so every fresh session downloads the resource again. These
-   paste a form that installs the latest version where the paclet is not installed, from the
-   published archive of the latest or else from the resource, which holds the newest, and finds it
-   by name after; the form names no version, so a page is the same from one release to the next.
+   paste a form that checks the latest published version at evaluation time, from the latest
+   archive or the resource. It installs when the local copy is missing or older. The form names
+   no version, so a page is the same from one release to the next.
    With "VersionPinned" -> True the form names the version the code was copied from: where that
    version alone is installed the paclet is found by name, and otherwise every installed version
    is uninstalled and that one installed, from its published archive of that version or else from
@@ -2373,9 +2373,29 @@ staleDocumentation[relatives_List, written_List] := Select[relatives,
    all they test, so a parallel kernel that transforms pages takes them as they are. *)
 
 installForm[name_String, None, archive_String, _] := With[{n = name, a = archive},
-    HoldComplete[If[PacletFind[n] === {}, PacletInstall[a], n]]];
+    HoldComplete[Module[{file = FileNameJoin[{$TemporaryDirectory, CreateUUID[] <> ".paclet"}], published, installed},
+        WithCleanup[
+            If[MatchQ[URLDownload[a, file], _File],
+                published = PacletObject[File[file]];
+                installed = First[PacletFind[n], None];
+                Which[
+                    ! MatchQ[published, _PacletObject] || published["Name"] =!= n, $Failed,
+                    MatchQ[installed, _PacletObject] && ! PacletNewerQ[published["Version"], installed["Version"]], installed,
+                    True, PacletInstall[file, KeepExistingVersion -> True]
+                ],
+                $Failed
+            ],
+            If[FileExistsQ[file], DeleteFile[file]]
+        ]
+    ]]];
 installForm[name_String, None, None, resource_String] := With[{n = name, r = resource},
-    HoldComplete[If[PacletFind[n] === {}, PacletInstall[ResourceObject[r]], n]]];
+    HoldComplete[With[{published = ResourceObject[URL[r]], installed = First[PacletFind[n], None]},
+        Which[
+            ! MatchQ[published, _ResourceObject] || ! StringQ[published["Version"]], $Failed,
+            MatchQ[installed, _PacletObject] && ! PacletNewerQ[published["Version"], installed["Version"]], installed,
+            True, PacletInstall[published, KeepExistingVersion -> True]
+        ]
+    ]]];
 installForm[name_String, version_String, archive_String, _] := With[{n = name, v = version, a = archive},
     HoldComplete[If[Through[PacletFind[n]["Version"]] === {v}, n, PacletUninstall[n]; PacletInstall[a]]]];
 installForm[name_String, version_String, None, resource_String] := With[{n = name, v = version, r = resource},

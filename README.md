@@ -46,8 +46,9 @@ Declare the libraries in the consumer's `PacletInfo.wl` `"Dependencies"`, an opt
   outside the paclet, and LibraryLink libraries declared but not shipped are refused.
 - A complete resource page from its first visit, on any cloud subscription: Details, examples, the
   main guide, the hero image and the source link, with the paclet's version and commit recorded.
-  The examples link the paclet's symbols, and code copied from them installs the latest version where the paclet
-  is missing, or with `"VersionPinned" -> True` the version it was copied from, in place of any other. A paclet with several guides lists them as a tree beside every page. A link to a symbol,
+  The examples link the paclet's symbols. Code copied from them checks the latest published version
+  and installs it if the local copy is missing or older. Set `"VersionPinned" -> True` to copy code for
+  the version it was copied from. A paclet with several guides lists them as a tree beside every page. A link to a symbol,
   guide or tech note of a paclet it depends on leads to that paclet's published page.
 - Deploys that scale: only the documentation notebooks and pages that changed are written again,
   and the pages are made over parallel kernels, each kept for the next deploy. A release can build
