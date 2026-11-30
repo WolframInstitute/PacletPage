@@ -1,5 +1,5 @@
-// Wolfram 15.0 Desktop LightDarkSwitched samples, 17 × 17 × 17 RGB triples in R/G/B grid order.
-// Packed output columns 4–6 of kernel/data/wl15/lightdark-colors.tsv (0702580c8).
+// Wolfram 15.0 Desktop LightDarkSwitched samples, 17 x 17 x 17 RGB triples in R/G/B grid order.
+// Packed output columns 4-6 of kernel/data/wl15/lightdark-colors.tsv (0702580c8).
 const w15Palette =
   '////9fj+6/H94ur93OP91tz90dX9y8/9xcr9wcX9vMH9ub39trn9s7b9sbP+r7D+rq7+/v/+/P7+5vP94Oz92uT91N79z9f9' +
   'ydH9xMz9wMf9vMP9ub79trv9s7f9sbT+r7H+rq/++/37+v378/z81fH80uj9z+H9y9r9x9T9w8/9v8r9u8X+uMH+tr3+s7r+' +
