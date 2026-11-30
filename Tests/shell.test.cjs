@@ -401,3 +401,75 @@ test('Auto clears the published site theme override and follows system changes i
     await rendered('light');
   } finally { await browser.close(); }
 });
+
+test('Published notebook colors use the W15 Desktop palette and restore their light values', async () => {
+  const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
+  try {
+    const tab = await browser.newPage({ colorScheme: 'dark' });
+    const files = fixtures.defaults.site;
+    const sample = '<div class="notebook-html" style="background:white;color:black">' +
+      '<p id="sample" style="color:#808080;border:1px solid red">Text <span id="inherited">with inherited color</span></p>' +
+      '<svg><path id="line" stroke="rgba(128,128,128,.5)" d="M0 0 L10 10"></path></svg></div>';
+    await tab.route('**/*', route => {
+      const { hostname, pathname } = new URL(route.request().url());
+      if (hostname !== 'shell.test') return route.abort();
+      const body = pathname === '/site' ? files['index.html'] :
+        pathname === '/page.html' ? files['page.html'] : sample;
+      return route.fulfill({ contentType: 'text/html', body });
+    });
+    await tab.goto('https://shell.test/site#ref/Alpha');
+    const notebook = tab.frameLocator('#frame');
+    const palette = () => notebook.locator('#sample').evaluate(node => {
+      const style = getComputedStyle(node), doc = node.ownerDocument;
+      return [getComputedStyle(node.parentElement).backgroundColor, getComputedStyle(node.parentElement).color,
+        style.color, getComputedStyle(doc.getElementById('inherited')).color, style.borderTopColor,
+        getComputedStyle(doc.getElementById('line')).stroke];
+    });
+    const dark = ['rgb(25, 25, 25)', 'rgb(255, 255, 255)', 'rgb(200, 200, 200)', 'rgb(200, 200, 200)',
+      'rgb(255, 152, 134)', 'rgba(200, 200, 200, 0.5)'];
+    const light = ['rgb(255, 255, 255)', 'rgb(0, 0, 0)', 'rgb(128, 128, 128)', 'rgb(128, 128, 128)',
+      'rgb(255, 0, 0)', 'rgba(128, 128, 128, 0.5)'];
+    await notebook.locator('#sample[data-pp-w15-tone]').waitFor();
+    assert.deepStrictEqual(await palette(), dark);
+    await notebook.locator('#sample').evaluate(node => {
+      node.style.color = 'red';
+      node.insertAdjacentHTML('beforeend', '<span id="hydrated" style="background:#efefef">Hydrated</span>');
+    });
+    await notebook.locator('#hydrated[data-pp-w15-tone]').waitFor();
+    assert.equal(await notebook.locator('#hydrated').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(69, 69, 69)');
+    assert.equal((await palette())[2], dark[4]);
+    await notebook.locator('#sample').evaluate(node => { node.style.color = '#808080'; });
+    await tab.emulateMedia({ colorScheme: 'light' });
+    await notebook.locator('html[data-theme="light"]:not([data-pp-w15-dark])').waitFor();
+    assert.deepStrictEqual(await palette(), light);
+    await tab.emulateMedia({ colorScheme: 'dark' });
+    await notebook.locator('html[data-pp-w15-dark]').waitFor();
+    assert.deepStrictEqual(await palette(), dark);
+  } finally { await browser.close(); }
+});
+
+test('Stock resource pages use the same W15 background when framed', async () => {
+  const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
+  try {
+    const tab = await browser.newPage({ colorScheme: 'dark' });
+    const files = fixtures.defaults.site;
+    const site = files['index.html'].replace(/(<script type="application\/json" id="pp-config">)(.*?)(<\/script>)/s,
+      (_, start, json, end) => start + JSON.stringify({
+        ...JSON.parse(json), home: { type: 'resource', url: '/stock' }
+      }) + end);
+    await tab.route('**/*', route => {
+      const { hostname, pathname } = new URL(route.request().url());
+      if (hostname !== 'shell.test') return route.abort();
+      const body = pathname === '/site' ? site : '<body style="background:white;color:black">Stock resource</body>';
+      return route.fulfill({ contentType: 'text/html', body });
+    });
+    await tab.goto('https://shell.test/site');
+    const resource = tab.frameLocator('#frame');
+    const colors = () => resource.locator('body').evaluate(body => [getComputedStyle(body).backgroundColor, getComputedStyle(body).color]);
+    await resource.locator('html[data-pp-w15-dark] body[data-pp-w15-tone]').waitFor();
+    assert.deepStrictEqual(await colors(), ['rgb(25, 25, 25)', 'rgb(255, 255, 255)']);
+    await tab.emulateMedia({ colorScheme: 'light' });
+    await resource.locator('html:not([data-pp-w15-dark])').waitFor();
+    assert.deepStrictEqual(await colors(), ['rgb(255, 255, 255)', 'rgb(0, 0, 0)']);
+  } finally { await browser.close(); }
+});

@@ -428,22 +428,13 @@ html.pp-site, .pp-site body { height: 100%; margin: 0; }
   }
   .pp-notebook-page #err a { color: #1a5fb4; }
   @media (max-width: 900px) { .pp-notebook-page #notebook-embed { padding: 0 14px 40px; } }
-  /* The dark theme. The cloud's render of a notebook has its colors fixed, so the notebook is
-     inverted, with its hues turned back. A picture or a plot on a background of its own
-     (img.pp-graphic, marked by the script from its size and its pixels) is turned back whole,
-     dimmed, as a grey figure card with rounded corners; line art on a transparent background,
-     icons and typeset images stay inverted with the text around them, their lines light on the
-     dark page. The page's own controls have colors of their own. */
-  html.pp-notebook-page[data-theme="dark"] { color-scheme: dark; background: #141516; }
-  html.pp-notebook-page[data-theme="dark"] body { background: #141516; }
-  /* the notebook keeps the light scheme's defaults, black text on no background, before the
-     inversion: the dark scheme's default text is white, which would invert to black */
-  html.pp-notebook-page[data-theme="dark"] #notebook-embed { color-scheme: light; color: #000; filter: invert(.92) hue-rotate(180deg); }
-  html.pp-notebook-page[data-theme="dark"] #notebook-embed img.pp-graphic, html.pp-notebook-page[data-theme="dark"] #notebook-embed video,
-  html.pp-notebook-page[data-theme="dark"] #notebook-embed canvas { filter: invert(1) hue-rotate(180deg); }
-  /* a picture's own background, white, toned down to a grey card with rounded corners on the dark
-     page, its colors dimmed with it and black and white kept apart */
-  html.pp-notebook-page[data-theme="dark"] #notebook-embed img.pp-graphic { border-radius: 6px; filter: brightness(.82) invert(1) hue-rotate(180deg); }
-  html.pp-notebook-page[data-theme="dark"] #resource-frame { background: #141516; }
+  /* Match the W15 notebook canvas on first paint and while the resource is loading.
+     notebook-theme.js maps the authored HTML colors. Only raster line art uses a CSS filter. */
+  html.pp-notebook-page[data-theme="dark"] { color-scheme: dark; background: #191919; }
+  html.pp-notebook-page[data-theme="dark"] body,
+  html.pp-notebook-page[data-theme="dark"] #resource-frame { background: #191919; }
+  html.pp-notebook-page[data-theme="dark"] #notebook-embed { color-scheme: light; color: #000; }
+  html.pp-notebook-page[data-theme="dark"] #notebook-embed img:not(.pp-graphic) { filter: invert(.92) hue-rotate(180deg); }
+  html.pp-notebook-page[data-theme="dark"] #notebook-embed img.pp-graphic { border-radius: 6px; filter: brightness(.82); }
   html.pp-notebook-page[data-theme="dark"] #err { color: #9aa1a7; }
   html.pp-notebook-page[data-theme="dark"] #err a { color: #78aee8; }

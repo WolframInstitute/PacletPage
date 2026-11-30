@@ -399,7 +399,7 @@ siteFiles[site_, opts : OptionsPattern[PacletPageFiles]] := Module[
         "theme" -> theme
     |>;
     shellCSS = readAsset["shell.css"];
-    shellJS = readAsset["shell.js"];
+    shellJS = StringRiffle[readAsset /@ {"shell.js", "w15-palette.js", "notebook-theme.js"}, "\n"];
     <|
         "index.html" -> fillTemplate[readAsset["site.html"], <|
             "title" -> esc[title],
