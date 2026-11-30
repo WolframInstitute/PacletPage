@@ -42,6 +42,22 @@ input = Import[in, "WXF"];
 (* the search paths as this kernel starts, which its installation and the machine decide *)
 $initialPaths = <|"$Path" -> $Path, "$LibraryPath" -> $LibraryPath|>;
 
+SetAttributes[foreignDefinition, HoldAllComplete];
+foreignDefinition[s_Symbol] := Language`ExtendedDefinition[s, ExcludedContexts -> {}];
+(* ProcessLink makes ReadByteArray ReadProtected. Read its rules with that attribute
+   lifted locally, and record the original attributes, so a dependency's edits still count. *)
+foreignDefinition[System`ReadByteArray] := With[{attrs = Attributes[System`ReadByteArray]},
+    If[MemberQ[attrs, ReadProtected] && ! MemberQ[attrs, Locked],
+        Internal`InheritedBlock[{System`ReadByteArray},
+            Unprotect[System`ReadByteArray];
+            ClearAttributes[System`ReadByteArray, ReadProtected];
+            Replace[Language`ExtendedDefinition[System`ReadByteArray, ExcludedContexts -> {}],
+                HoldPattern[Attributes -> _] :> (Attributes -> attrs), {3}]
+        ],
+        Language`ExtendedDefinition[System`ReadByteArray, ExcludedContexts -> {}]
+    ]
+];
+
 (* a System` or Global` symbol's definition as text, every symbol in it with its context, the names
    a Module made, x$123, without their numbers, and the paths the scan knows by their stand-ins, so
    that two loadings of the same code give the same text; without its messages, since the kernel
@@ -50,7 +66,7 @@ $initialPaths = <|"$Path" -> $Path, "$LibraryPath" -> $LibraryPath|>;
 definitionText[name_String] := Replace[ToExpression[name, InputForm, Hold], Hold[s_] :>
     Block[{$ContextPath = {"System`"}, $Context = "DefinitionScan`"},
         pathFree @ StringReplace[
-            ToString[Language`ExtendedDefinition[s, ExcludedContexts -> {}] /. HoldPattern[Messages -> _] :> Nothing, InputForm],
+            ToString[foreignDefinition[s] /. HoldPattern[Messages -> _] :> Nothing, InputForm],
             RegularExpression["([A-Za-z][A-Za-z0-9]*)\\$[0-9]+"] -> "$1$"
         ]
     ]
@@ -149,7 +165,7 @@ pathFree[text_String] := StringReplace[text, $pathRules];
    one's fingerprint and whether it has no definition to see, as a symbol that a package of
    Wolfram's defines on first use has until then. *)
 foreignNames[] := Join[Names["System`*"], Names["Global`*"]];
-bareQ[name_String] := ToExpression[name, InputForm, Function[s, MatchQ[Language`ExtendedDefinition[s, ExcludedContexts -> {}],
+bareQ[name_String] := ToExpression[name, InputForm, Function[s, MatchQ[foreignDefinition[s],
     Language`DefinitionList[] | Language`DefinitionList[_ -> {((Attributes -> _) | (Messages -> _) | (_ -> {})) ...}]], HoldAllComplete]];
 snapshot[] := AssociationMap[{definitionHash[#], bareQ[#]} &, foreignNames[]];
 (* What a loading changed, between two snapshots. Left out: the count of Module's names, the
@@ -190,6 +206,9 @@ If[ $OperatingSystem =!= "MacOSX" && StringQ[Environment["WOLFRAM_CLOUD_USER"]] 
 Needs["CloudObject`"];
 Needs["ResourceSystemClient`"];
 CloudObject["DefinitionScan"];
+(* ProcessLink installs its System`Read and System`ReadByteArray hooks on first use,
+   so load them before attributing changes to a dependency such as GAPLink. *)
+Block[{$ContextPath = $ContextPath}, Needs["ProcessLink`"]];
 before = snapshot[];
 progress[IntegerString[Length[before]], " System` and Global` definitions hashed"];
 contextsBefore = AssociationThread[Contexts[] -> True];

@@ -1409,6 +1409,60 @@ VerificationTest[
 ]
 
 VerificationTest[
+    withDefinitionFixture[<||>, Function[consumer, Module[
+        {dep = definitionFixture[<||>], work = CreateDirectory[], originalScan = $definitionScan,
+         wrapper, scan, cold, warm, edited, names, io = {"Read", "ReadByteArray"}},
+        WithCleanup[
+            (* ProcessLink is lazy in a Linux script kernel. Some dependencies, such as GAPLink,
+               load it before the build reaches another dependency that would also load it. *)
+            Export[dep["Code"], StringRiffle[{
+                "Needs[\"ProcessLink`\"];",
+                "BeginPackage[\"" <> dep["Context"] <> "\"];",
+                "foo[x_] := x + 1;",
+                "EndPackage[];",
+                "If[TrueQ[Global`$PacletPageScanChangeIO],",
+                "    SetOptions[System`Read, NullWords -> True];",
+                "    Unprotect[System`ReadByteArray];",
+                "    System`ReadByteArray[\"pacletpage-scan-only\", 0] := ByteArray[{107}];",
+                "    Protect[System`ReadByteArray]];"
+            }, "\n"], "Text"];
+            Export[consumer["Code"], StringRiffle[{
+                "BeginPackage[\"" <> consumer["Context"] <> "\", {\"" <> dep["Context"] <> "\"}];",
+                consumer["Context"] <> "foo[x_] := " <> dep["Context"] <> "foo[x];",
+                "bar[x_] := 2 x;",
+                "EndPackage[];"
+            }, "\n"], "Text"];
+            scan[script_, tag_] := Block[{$definitionScan = script},
+                scanPaclet[consumer["Directory"], consumer["Context"], {dep["Directory"]}, <|
+                    "Excluded" -> {}, "Cache" -> CreateDirectory[FileNameJoin[{work, tag <> "-cache"}]],
+                    "Work" -> CreateDirectory[FileNameJoin[{work, tag <> "-scan"}]],
+                    "Monitor" -> False, "Preferred" -> {consumer["Directory"], dep["Directory"]}|>]];
+            wrapper = FileNameJoin[{work, "prewarmed.wls"}];
+            Export[wrapper, "Needs[\"ProcessLink`\"]; Get[" <> ToString[originalScan, InputForm] <> "]", "Text"];
+            cold = scan[originalScan, "cold"]; warm = scan[wrapper, "warm"];
+            Export[wrapper, "Global`$PacletPageScanChangeIO = True; Needs[\"ProcessLink`\"]; Get[" <>
+                ToString[originalScan, InputForm] <> "]", "Text"];
+            edited = scan[wrapper, "edited"];
+            names = {dep["Context"] <> "foo", consumer["Context"] <> "foo", consumer["Context"] <> "bar"};
+            If[AllTrue[{cold, warm, edited}, Function[result,
+                    AssociationQ[result] && AllTrue[names, Function[name, KeyExistsQ[result["Cones"], name]]]]],
+                {
+                    KeyTake[#["DependencyChanged"][dep["Directory"]], io] & /@ {cold, warm},
+                    cold["Cones"] === warm["Cones"],
+                    Keys[KeyTake[edited["DependencyChanged"][dep["Directory"]], io]],
+                    MapThread[SameQ, Lookup[#["Cones"], names] & /@ {warm, edited}]
+                },
+                $Failed
+            ],
+            PacletDirectoryUnload[dep["Directory"]];
+            Scan[DeleteDirectory[#, DeleteContents -> True] &, {dep["Directory"], work}]
+        ]
+    ]]],
+    {{<||>, <||>}, True, {"Read", "ReadByteArray"}, {False, False, True}},
+    TestID -> "Scan: ProcessLink's lazy I/O setup is stable; a dependency's changes to Read and ReadByteArray invalidate its cones"
+]
+
+VerificationTest[
     withDefinitionFixture[<|"foo" -> "```wl\nfoo[1]\n```\n"|>, Function[fixture, Module[{work = CreateDirectory[], in, out, run, result},
         in = FileNameJoin[{work, "in.wxf"}];
         out = FileNameJoin[{work, "out.wxf"}];
