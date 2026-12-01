@@ -21,6 +21,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 - `"Build" -> True` builds an archive. `False` requires a matching recorded archive. `Automatic` reuses a compatible recorded archive or builds a new one. Use `"DryRun" -> True` to prepare and inspect a release without deploying it.
 - Exclude any symbolic link that points outside the paclet. To package dependencies for offline installation, specify them with `"BundleDependencies"`.
 - The deployment publishes the resource page, its documentation and an optional public archive. A repeat deploy reuses unchanged documentation files and HTML wrappers when their records and cloud objects are present. See [Caching a Documentation Build](paclet:WolframInstitute/PacletPage/tutorial/CachingADocumentationBuild).
+- Copied symbol examples check the latest published version when evaluated. The **Check latest version** icon keeps the check compact in notebook input. The check installs the published release when the local copy is missing or older.
 - The report includes `"Resource"`, `"Archive"`, `"Pages"`, `"Load"` and `"Deployed"`. Run <code>[DeployPacletPage]()</code> or <code>[PublishPacletPage]()</code> to publish the documentation site.
 
 | | | |
@@ -46,7 +47,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 | `"Build"` | `True` | whether to build the archive, take the one an earlier run built from the same sources (`False`), or take that one where it was built alike and build otherwise (`Automatic`) |
 | `"MaxFailures"` | `0` | how many documentation pages the archive may lack: a number, `Automatic` or `Infinity` |
 | `"SourceArchive"` | `None` | a cloud directory to publish the paclet as it is authored in, for editing elsewhere |
-| `"VersionPinned"` | `False` | whether a linked symbol's copied code installs the version it was copied from, rather than the latest |
+| `"VersionPinned"` | `False` | Use the documentation release's exact version in copied symbol code |
 | `"BundleDependencies"` | `False` | package selected declared dependencies (`"Required"`, `All`, or a list of names) as `.paclet` archives under `Assets/Dependencies/` registered as an `"Asset"` extension for offline installation |
 | `Permissions` | `"Public"` | the resource's permissions |
 

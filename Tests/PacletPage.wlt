@@ -4084,15 +4084,41 @@ VerificationTest[
 
 VerificationTest[
     Needs["PacletResource`"];
-    Internal`InheritedBlock[{PacletResource`Private`fancyPacletSymbolBoxes},
-        installSymbolBoxes["Pub/Sym", installForm["Pub/Sym", None, archiveURL["https://c.example/obj/u/Paclets", "Pub/Sym", None], "https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"]];
-        Cases[
-            {PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete["https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"], "Pub/Sym", "PubSym`f"]},
-            InterpretationBox[_, interpretation_, ___] :> HoldComplete[interpretation]
+    With[{archive = archiveURL["https://c.example/obj/u/Paclets", "Pub/Sym", None]},
+        Internal`InheritedBlock[{PacletResource`Private`fancyPacletSymbolBoxes},
+            installSymbolBoxes["Pub/Sym", installForm["Pub/Sym", None, archive, "https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"]];
+            With[{copied = MakeExpression[
+                PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete["https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"], "Pub/Sym", "PubSym`f"], StandardForm
+            ]},
+                {MatchQ[copied, HoldComplete[PacletSymbol[_Module, "PubSym`f"]]],
+                 Cases[copied, HoldPattern[URLDownload[url_String, _]] :> url, Infinity],
+                 FreeQ[copied, PacletUninstall]}
+            ]
         ]
     ],
-    {HoldComplete[PacletSymbol[If[PacletFind["Pub/Sym"] === {}, PacletInstall["https://c.example/obj/u/Paclets/Pub__Sym.paclet"], "Pub/Sym"], "PubSym`f"]]},
-    TestID -> "Publish: a symbol on the resource page copies as code that names no version: it installs the latest archive where the paclet is not installed, and finds it by name after"
+    {True, {"https://c.example/obj/u/Paclets/Pub__Sym.paclet"}, True},
+    TestID -> "Publish: a copied symbol resolves the unversioned archive at evaluation time"
+]
+
+VerificationTest[
+    Needs["PacletResource`"];
+    Module[{checks = 0, boxes, input, copied, parsed},
+        boxes = iconizedPacletSymbolBoxes[HoldComplete[(checks++; "JLink")], "JLink", "JLink`InstallJava"];
+        {input, copied} = Replace[boxes, TemplateBox[args_List, "PacletPageSymbol", ___,
+            InterpretationFunction -> interpret_, CopyFunction -> copy_] :> {interpret @@ args, copy @@ args}];
+        parsed = MakeExpression[input, StandardForm];
+        {
+            MemberQ[input, TemplateBox[_, "IconizedObject", ___], Infinity],
+            MemberQ[boxes[[1, 1, 1]], TemplateBox[_, "IconizedObject", ___], Infinity],
+            FreeQ[copied, TemplateBox[_, "IconizedObject", ___]],
+            SameQ[parsed, MakeExpression[copied, StandardForm], MakeExpression[boxes, StandardForm]],
+            checks,
+            ReleaseHold[parsed] === Symbol["JLink`InstallJava"],
+            checks
+        }
+    ],
+    {True, True, True, True, 0, True, 1},
+    TestID -> "Publish: the copied check is iconized and runs only when the copied code is evaluated"
 ]
 
 VerificationTest[
@@ -4104,11 +4130,47 @@ VerificationTest[
 ]
 
 VerificationTest[
-    {installForm["Pub/Sym", None, None, "https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"], installForm["Pub/Sym", None, None, None],
+    {Cases[installForm["Pub/Sym", None, None, "https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"],
+        HoldPattern[ResourceObject[URL[url_String]]] :> url, Infinity], installForm["Pub/Sym", None, None, None],
         archiveURL["https://c.example/obj/u/Paclets/", "Pub/Sym", None], archiveURL[None, "Pub/Sym", None]},
-    {HoldComplete[If[PacletFind["Pub/Sym"] === {}, PacletInstall[ResourceObject["https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"]], "Pub/Sym"]], None,
+    {{"https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"}, None,
         "https://c.example/obj/u/Paclets/Pub__Sym.paclet", None},
-    TestID -> "Publish: the copied code that names no version installs from the resource without a published archive, and from the latest archive with one"
+    TestID -> "Publish: without an archive a copied symbol resolves the unversioned resource URL"
+]
+
+VerificationTest[
+    Module[{root = CreateDirectory[], name = "Pub/CopyLatest" <> StringDelete[CreateUUID[], "-"],
+            directory, archives, form, available, actual},
+        WithCleanup[
+            directory = CreateDirectory[FileNameJoin[{root, "source"}]];
+            archives = AssociationMap[Function[version,
+                Put[PacletObject[<|"Name" -> name, "Version" -> version|>], FileNameJoin[{directory, "PacletInfo.wl"}]];
+                CreatePacletArchive[directory, root]
+            ], {"1.9.9", "1.10.0", "1.11.0"}];
+            available = ResourceObject[<|"Name" -> name, "ResourceType" -> "Paclet", "Version" -> "1.10.0",
+                "PacletFile" -> archives["1.10.0"]|>];
+            Internal`InheritedBlock[{ResourceObject},
+                Unprotect[ResourceObject];
+                ResourceObject[URL["https://c.example/resource"]] = available;
+                Table[
+                    form = installForm[name, None, source, "https://c.example/resource"];
+                    Table[WithCleanup[
+                        If[StringQ[previous], PacletInstall[archives[previous]]];
+                        actual = ReleaseHold[form];
+                        {actual["Version"], Through[PacletFind[name]["Version"]]},
+                        Scan[PacletUninstall, PacletFind[name]]],
+                        {previous, {None, "1.9.9", "1.10.0", "1.11.0"}}
+                    ],
+                    {source, {None, "file://" <> archives["1.10.0"]}}
+                ]
+            ],
+            Scan[PacletUninstall, PacletFind[name]];
+            DeleteDirectory[root, DeleteContents -> True]
+        ]
+    ],
+    ConstantArray[{{"1.10.0", {"1.10.0"}}, {"1.10.0", {"1.10.0", "1.9.9"}},
+        {"1.10.0", {"1.10.0"}}, {"1.11.0", {"1.11.0"}}}, 2],
+    TestID -> "Publish: copied symbols install the missing or old version and reuse equal or newer copies"
 ]
 
 VerificationTest[

@@ -70,6 +70,8 @@ Use `"BuildOptions"`, `"ResourceOptions"` and `"SiteOptions"` to configure the r
 | `CheckPacletPage` | Check a site and its pages as a public reader |
 | `SetPacletPagePermissions` | Change permissions on a cloud resource tree |
 
+Copied symbol examples check the latest published paclet version when evaluated. Set `"VersionPinned" -> True` in the resource options to copy code for the version displayed by the documentation.
+
 A site can show source notebooks and collect feedback. The publishing account owns the site's feedback Databin. Use `PacletPageFeedback` to read submissions and `SetPacletPageFeedbackStatus` to record decisions.
 
 Keep the build directories between runs to reuse generated notebooks and web transforms. See [Caching a Documentation Build](docs/Tutorials/CachingADocumentationBuild.md) for what each cache retains and how to verify reuse.
