@@ -79,11 +79,11 @@ DeleteDirectory[dir, DeleteContents -> True]
 
 ### Pages
 
-Reuse an existing local preview after editing one notebook. Here `dir` is the paclet directory used for the previous preview.
+Reuse an existing local preview after editing one notebook. Give the directory used for the previous preview.
 
 Refresh just the Greet reference page:
 
 ```wl
 #| eval: false
-BuildPacletPageSite[dir, "Pages" -> {"ref/Greet"}]
+BuildPacletPageSite["path/to/Greetings", "Pages" -> {"ref/Greet"}]
 ```

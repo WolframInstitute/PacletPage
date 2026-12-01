@@ -95,6 +95,7 @@ DeleteDirectory[dir, DeleteContents -> True]
 Read the catalog for the published PacletPage resource:
 
 ```wl
+#| eval: false
 catalog = PacletPageCatalog[
     "https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage/"
 ]
@@ -103,5 +104,6 @@ catalog = PacletPageCatalog[
 Find the definition notebook among the deployed resource's pages:
 
 ```wl
+#| eval: false
 catalog["Pages", "resource/PacletPage"]
 ```

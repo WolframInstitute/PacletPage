@@ -30,9 +30,10 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Basic Examples
 
-Read the catalog for the published PacletPage resource:
+From a notebook with a cloud session, read the catalog for the published PacletPage resource:
 
 ```wl
+#| eval: false
 catalog = PacletPageCatalog[
     "https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage/"
 ]
@@ -41,18 +42,21 @@ catalog = PacletPageCatalog[
 Check the site and its root guide as a public reader:
 
 ```wl
+#| eval: false
 check = CheckPacletPage[catalog, "https://www.wolframcloud.com/obj/wolframinstitute/PacletPage", "Pages" -> 1]
 ```
 
 Read whether every requested check passed:
 
 ```wl
+#| eval: false
 check["OK"]
 ```
 
 Inspect any failed checks:
 
 ```wl
+#| eval: false
 check["Checks"][Select[! #OK &]]
 ```
 
@@ -61,6 +65,7 @@ check["Checks"][Select[! #OK &]]
 Read the catalog for the published PacletPage resource:
 
 ```wl
+#| eval: false
 catalog = PacletPageCatalog[
     "https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage/"
 ]
@@ -69,5 +74,6 @@ catalog = PacletPageCatalog[
 Check navigation independently of the feedback endpoints:
 
 ```wl
+#| eval: false
 CheckPacletPage[catalog, "https://www.wolframcloud.com/obj/wolframinstitute/PacletPage", "Pages" -> 1, "Feedback" -> False]
 ```

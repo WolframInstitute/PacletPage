@@ -70,9 +70,10 @@ DeleteDirectory[dir, DeleteContents -> True]
 
 ### A deployed paclet
 
-Read the catalog of a public Wolfram Cloud paclet resource:
+From a notebook with a cloud session, read the catalog of a deployed resource:
 
 ```wl
+#| eval: false
 catalog = PacletPageCatalog[
     "https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage/"
 ]
@@ -81,6 +82,7 @@ catalog = PacletPageCatalog[
 Group its page identifiers by kind:
 
 ```wl
+#| eval: false
 GroupBy[catalog["Pages"], #Kind &, Keys]
 ```
 
