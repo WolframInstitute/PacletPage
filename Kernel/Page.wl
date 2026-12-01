@@ -147,6 +147,7 @@ pageFromCatalog[input_Association, page_, opts : OptionsPattern[PacletPage]] := 
     showFilter = ! MatchQ[filterOpt, False | None];
     filter = If[StringQ[filterOpt], filterOpt, ""];
     strip = TrueQ[OptionValue["StripTitleNumbers"]];
+    If[strip && view === "built", nb = shownNotebookTitle[nb, pageKind[id]]];
     subtitle = Replace[OptionValue["Subtitle"], {
         Automatic :> publisherLabel[catalog["Name"]],
         None | "" -> ""

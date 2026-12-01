@@ -1956,6 +1956,38 @@ VerificationTest[
 ]
 
 VerificationTest[
+    Module[{dir = CreateDirectory[], relative = FileNameJoin[{"tutorial", "Discovery.nb"}], file, uploaded = {}, records = <||>, run},
+        WithCleanup[
+            file = FileNameJoin[{dir, relative}];
+            CreateDirectory[DirectoryName[file]];
+            run[options_] := Block[{
+                $publishedShellOptions = options, $pages = newPages[], $deployedDocumentation = None, $rewrite = {},
+                cloudFiles = Function[target, AssociationMap[True &, Keys[Lookup[records, "Documentation", <||>]]]],
+                readDeployRecord = Function[{root, kind}, Lookup[records, kind, <||>]],
+                writeDeployRecord = Function[{root, kind, record}, records[kind] = record],
+                CopyFile = Function[{from, to, opt}, AppendTo[uploaded, heldNotebook[from]]; to],
+                PacletResource`Private`addEmbeddedOptions = Identity
+            },
+                Export[file,
+                    "Notebook[{Cell[\"11. Automated Analysis and Discovery\", \"Title\"], Cell[\"2. Finding examples\", \"Section\"]}, TaggingRules -> {\"Metadata\" -> {\"title\" -> \"11. Automated Analysis and Discovery\"}}]",
+                    "Text"];
+                replaceDocumentation[dir, CloudObject["https://c.example/obj/u/R"], Automatic];
+                $deployedDocumentation["Written"]
+            ];
+            {
+                {run[<||>], run[<||>], run[<|"StripTitleNumbers" -> False|>]},
+                Cases[#, Cell[title_, "Title", ___] :> title, Infinity] & /@ uploaded,
+                AllTrue[uploaded, ! FreeQ[#, Cell["2. Finding examples", "Section", ___]] &&
+                    ! FreeQ[#, "title" -> "11. Automated Analysis and Discovery"] &]
+            },
+            DeleteDirectory[dir, DeleteContents -> True]
+        ]
+    ],
+    {{1, 0, 1}, {{"Automated Analysis and Discovery"}, {"11. Automated Analysis and Discovery"}}, True},
+    TestID -> "Publish: the uploaded tutorial heading follows StripTitleNumbers, preserving metadata and upload reuse"
+]
+
+VerificationTest[
     Module[{dir = CreateDirectory[], root = CloudObject["https://c.example/obj/u/R"], copied = {}, records = <||>, permissions = {}, run, result},
         CreateDirectory[FileNameJoin[{dir, "ref"}]];
         Export[FileNameJoin[{dir, "ref", #}], "Notebook[{Cell[\"" <> # <> "\", \"Text\"]}]", "Text"] & /@ {"A.nb", "B.nb", "C.nb"};
@@ -2322,6 +2354,31 @@ localFixture[] := Module[{dir = CreateDirectory[], put},
     put[{"Tutorials", "T.nb"}, Notebook[{Cell["A Tutorial", "Title"], Cell["More About", "TutorialMoreAboutSection"]}]];
     dir
 ];
+
+VerificationTest[
+    Module[{dir = localFixture[], file, catalog, title, source},
+        WithCleanup[
+            file = FileNameJoin[{dir, "Documentation", "English", "Tutorials", "T.nb"}];
+            Export[file, Notebook[{Cell[CellGroupData[{Cell["11. Discovery", "Title"], Cell["2. Findings", "Section"]}, Open]]}], "NB"];
+            CreateDirectory[FileNameJoin[{dir, "tutorial"}]];
+            CopyFile[file, FileNameJoin[{dir, "tutorial", "T.nb"}]];
+            catalog = PacletPageCatalog[File[dir]];
+            title[page_] := FirstCase[page, Cell[text_, "Title", ___] :> text, None, Infinity];
+            source = PacletPage[catalog, "tutorial/T", "View" -> "Source", "Source" -> dir];
+            {
+                catalog["Pages"]["tutorial/T"]["Title"],
+                title[PacletPage[catalog, "tutorial/T"]],
+                title[PacletPage[catalog, "tutorial/T", "StripTitleNumbers" -> False]],
+                title[localNotebook[file]],
+                title[source],
+                ! FreeQ[PacletPage[catalog, "tutorial/T"], Cell["2. Findings", "Section", ___]]
+            },
+            DeleteDirectory[dir, DeleteContents -> True]
+        ]
+    ],
+    {"11. Discovery", "Discovery", "11. Discovery", "11. Discovery", "11. Discovery", True},
+    TestID -> "Page: the tutorial heading uses the display title while the catalog and notebook keep its ordering prefix"
+]
 
 VerificationTest[
     Module[{dir = localFixture[], build, archive, stamp, hash, resourceOptions, siteOptions, published},

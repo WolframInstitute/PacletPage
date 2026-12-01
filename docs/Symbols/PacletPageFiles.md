@@ -40,7 +40,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 | `"VersionLabel"` | `False` | the label under the site's name: a string, or `True` for the paclet's published version |
 | `"Footer"` | `False` | whether a footer names the PacletPage the site was made with, linked to its documentation |
 | `"RootGuide"` | `True` | whether the left rail lists the root guide above its tree; guides the tree does not reach are listed under "Other guides" |
-| `"StripTitleNumbers"` | `True` | whether the rails show a tutorial's or a guide's title without its numbering, such as `"1. "`, `"2.3 "` or `"4) "`, which still orders it |
+| `"StripTitleNumbers"` | `True` | whether navigation shows tutorial and guide titles without their ordering prefixes, such as `"1. "`, `"2.3 "` or `"4) "`. In `PublishPacletPage` site options this also applies to the published notebook headings |
 | `"LayoutControls"` | `True` | whether the header includes buttons to show/hide the left sidebar, show/hide the right sidebar, and toggle fullscreen view of the center frame; accepts `False`, `True`, `All`, or a list of `"LeftSidebar"`, `"RightSidebar"`, and `"Fullscreen"`; a phone's header leaves them out |
 | `"DarkMode"` | `Automatic` | the site's initial theme. `Automatic` follows the browser's system preference, `True` starts dark, and `False` keeps the site light. With the theme switch enabled, Light and Dark are saved across sites on the same origin. Auto clears the saved override and follows the system. |
 | `"SymbolIndex"` | `Automatic` | the A-Z index of a symbols rail of more than 24 symbols: `Automatic` offers it, off until the reader turns it on with the A-Z button in the rail's heading, `True` starts it on, and `False` leaves it out; the reader's choice is kept per site |
