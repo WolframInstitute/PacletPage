@@ -270,8 +270,7 @@
   // ---- theme -----------------------------------------------------------------------------------
   // The header's switch keeps the reader's choice for every site on the cloud (one origin, one
   // localStorage); the head script applies it to the shell, and the shell passes it to the page in
-  // the frame: the host page follows it itself, and a page framed as published gets the dark
-  // treatment injected, its content inverted and its pictures restored.
+  // the frame. The host page follows it itself and stock pages use the same notebook palette.
   var themeBtn = document.getElementById('themeToggle');
   function themeIsDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
   function syncTheme() {
@@ -282,14 +281,7 @@
       if (root.hasAttribute('data-theme-default')) {
         root.setAttribute('data-theme', dark ? 'dark' : 'light');
       } else if (d.head && themeBtn) {
-        if (!d.getElementById('pp-dark')) {
-          var s = d.createElement('style');
-          s.id = 'pp-dark';
-          s.textContent = 'html[data-pp-dark]{background:#141516}html[data-pp-dark] body{filter:invert(.92) hue-rotate(180deg)}' +
-            'html[data-pp-dark] body img,html[data-pp-dark] body video,html[data-pp-dark] body canvas,html[data-pp-dark] body picture{filter:invert(1) hue-rotate(180deg)}';
-          d.head.appendChild(s);
-        }
-        root.toggleAttribute('data-pp-dark', dark);
+        setNotebookDark(d.body, dark);
       }
     } catch (e) {}
   }

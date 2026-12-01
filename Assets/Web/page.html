@@ -27,11 +27,8 @@
   // the shell this page is framed in, on the same origin; null when the page is opened alone
   try { if (window.parent !== window && window.parent.ppSite) site = window.parent.ppSite; } catch (e) {}
 
-  // In the dark theme the notebook is inverted. A picture or a plot, an image of 64 pixels or more
-  // each way, is turned back, its colors true, black and white among them, which can carry meaning;
-  // line art on a transparent background (a quarter or more of it clear) stays inverted with the
-  // text, as icons and lines of typeset text do: turned back, its lines would be dark on the dark
-  // page. An image whose pixels cannot be read is turned back.
+  // Keep the colors of large pictures or plots. Transparent line art, icons and rasterized
+  // text need their dark strokes lightened. Treat an unreadable large image as a picture.
   function transparentArt(img) {
     try {
       var c = document.createElement('canvas'), n = 32, clear = 0;
@@ -253,20 +250,12 @@
       }
     } catch (e) {}
   }
-  // the resource page in the dark theme: inverted, with its pictures turned back, as the shell
-  // treats a page it frames as published
+  function themeIsDark() { return document.documentElement.dataset.theme === 'dark'; }
+
   function resourceTheme(frame) {
     try {
       var d = frame.contentDocument;
-      if (!d || !d.head) return;
-      if (!d.getElementById('pp-dark')) {
-        var s = d.createElement('style');
-        s.id = 'pp-dark';
-        s.textContent = 'html[data-pp-dark]{background:#141516}html[data-pp-dark] body{filter:invert(.92) hue-rotate(180deg)}' +
-          'html[data-pp-dark] body img,html[data-pp-dark] body video,html[data-pp-dark] body canvas,html[data-pp-dark] body picture{filter:invert(1) hue-rotate(180deg)}';
-        d.head.appendChild(s);
-      }
-      d.documentElement.toggleAttribute('data-pp-dark', document.documentElement.getAttribute('data-theme') === 'dark');
+      if (d && d.head) setNotebookDark(d.body, themeIsDark());
     } catch (e) {}
   }
   if (definitionPage && view === 'built') {
@@ -284,6 +273,11 @@
     resourceFrame.addEventListener('load', function () { routeResourceFrame(resourceFrame); });
     return;
   }
+
+  function syncNotebookTheme() { setNotebookDark(node, themeIsDark()); }
+  new MutationObserver(syncNotebookTheme).observe(document.documentElement,
+    { attributes: true, attributeFilter: ['data-theme'] });
+  syncNotebookTheme();
 
   // 404 and 403 both mean nothing to show: the cloud answers an anonymous reader 403 for an
   // object it will not serve. Anything else (a render timeout, a network blip) is no evidence of
