@@ -3635,6 +3635,37 @@ VerificationTest[
 ]
 
 VerificationTest[
+    Needs["PacletResource`"];
+    Module[{file = FileNameJoin[{$TemporaryDirectory, CreateUUID["symbols-"] <> ".nb"}], notebook, key, targets, original},
+        notebook = Notebook[{Cell[BoxData[RowBox[{"f", "[", "1", "]"}]], "Input"]}];
+        Export[file, notebook, "NB"];
+        key[symbols_List] := With[{pinned = pinRules["Pub/Sym", symbols]},
+            Block[{$transform = newTransform["/no/cache", transformContext[{}, pinned], {}, pinned, {}]},
+                transformKey[file, None, {}, <||>]]];
+        targets[symbols_List] := Internal`InheritedBlock[{PacletResource`Private`pacletDeclaredSymbols},
+            installRules[PacletResource`Private`pacletDeclaredSymbols, pinRules["Pub/Sym", symbols]];
+            Cases[PacletResource`Private`insertPacletSymbolBoxes[notebook, <|"Name" -> "Pub/Sym"|>,
+                "FancyBoxes" -> False, "PacletSymbolID" -> "Pub/Sym"],
+                HoldPattern[PacletSymbol["Pub/Sym", name_String]] :> name, Infinity]];
+        original = key[{"PubSym`f"}];
+        WithCleanup[
+            {
+                original === key[{"PubSym`f", "PubSym`g"}],
+                original =!= key[{"PubSym`g"}],
+                original =!= key[{"PubSym`f", "PubSym`Nested`f"}],
+                original === key[{"PubSym`g", "PubSym`f"}],
+                original === key[{"PubSym`f", "PubSym`g", "PubSym`g"}],
+                original =!= key[{"PubSym`f", "PubSym`f"}],
+                targets /@ {{"PubSym`f"}, {"PubSym`f", "PubSym`g"}, {"PubSym`f", "PubSym`f"}}
+            },
+            DeleteFile[file]
+        ]
+    ],
+    {True, True, True, True, True, True, {{"PubSym`f"}, {"PubSym`f"}, {"f"}}},
+    TestID -> "Deploy: a transform follows the page's own declarations across catalog changes"
+]
+
+VerificationTest[
     Module[{calls = 0, result},
         result = Block[{$cloudCopyPauses = {0, 0}, $cloudCopyTime = {1, 0},
                 CopyFile = Function[{from, to, opt}, calls++; If[calls === 1, Pause[10]]; CloudObject["https://c.example/obj/u/x"]]},
