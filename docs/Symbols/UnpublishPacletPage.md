@@ -10,9 +10,9 @@ SeeAlso: [PublishPacletPage, DeployPacletPage, DeployPacletResource, SetPacletPa
 
 ## Usage
 
-<code>[UnpublishPacletPage]()[*dir*, *name*]</code> gives everything [PublishPacletPage]() deployed for the paclet in *dir* under the site *name* in the connected account, deleting nothing.
+<code>[UnpublishPacletPage]()[*paclet*, *name*]</code> lists the cloud objects associated with the deployment of *paclet* under site *name*.
 
-<code>[UnpublishPacletPage]()[*paclet*, *name*, "Delete" -> True]</code> deletes it, for the paclet named *paclet*, such as `"Publisher/Name"`.
+<code>[UnpublishPacletPage]()[*paclet*, *name*, "Delete" → True]</code> deletes the listed objects.
 
 ## Details & Options
 
@@ -22,7 +22,7 @@ SeeAlso: [PublishPacletPage, DeployPacletPage, DeployPacletResource, SetPacletPa
 - A resource submitted to the Paclet Repository is not the deployed resource and stays.
 - The options:
 
-| Option | Default | |
+| | | |
 | --- | --- | --- |
 | `"Delete"` | `False` | delete the objects; without it, list them |
 | `"DeleteDatabin"` | `False` | delete the feedback form's Databin too |
@@ -31,8 +31,29 @@ SeeAlso: [PublishPacletPage, DeployPacletPage, DeployPacletResource, SetPacletPa
 
 ## Basic Examples
 
-The options and their defaults: nothing is deleted unless asked:
+List the objects associated with your deployment while signed in as its owner:
 
 ```wl
-Options[UnpublishPacletPage]
+#| eval: false
+inventory = UnpublishPacletPage["Publisher/MyPaclet", "MyDocs"]
+```
+
+Review the cloud object URLs affected by an unpublish:
+
+```wl
+#| eval: false
+inventory["Objects"]
+```
+
+## Options
+
+### Delete
+
+Review the inventory before evaluating this command. Deletion is permanent.
+
+Remove the listed deployment when you have finished reviewing it:
+
+```wl
+#| eval: false
+UnpublishPacletPage["Publisher/MyPaclet", "MyDocs", "Delete" -> True]
 ```

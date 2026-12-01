@@ -12,7 +12,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Usage
 
-`PacletPageWebAssets[]` gives the files a documentation site's shell is made with: an association of `"ShellCSS"`, the stylesheet, `"ShellJS"`, the script module, and `"Version"`, the version of PacletPage they belong to.
+<code>[PacletPageWebAssets]()[]</code> returns the paths to the shell's stylesheet and JavaScript module and the version that supplies them.
 
 ## Details & Options
 
@@ -25,28 +25,28 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Basic Examples
 
-The shell's files and the version they belong to:
+Get the stylesheet and module paths for the running PacletPage:
 
 ```wl
-Keys[PacletPageWebAssets[]]
+assets = PacletPageWebAssets[]
 ```
 
-They are the stylesheet and the script module of this PacletPage:
+Locate the stylesheet in the running installation:
 
 ```wl
-FileNameTake /@ KeyTake[PacletPageWebAssets[], {"ShellCSS", "ShellJS"}]
+assets["ShellCSS"]
 ```
 
-## Scope
-
-Both files are there to load:
+Locate the JavaScript module that mounts the shell:
 
 ```wl
-FileExistsQ /@ KeyTake[PacletPageWebAssets[], {"ShellCSS", "ShellJS"}]
+assets["ShellJS"]
 ```
 
-The version is a PacletPage version, the one whose files these are:
+---
+
+Read the version a host can use to invalidate cached shell assets:
 
 ```wl
-StringMatchQ[PacletPageWebAssets[]["Version"], DigitCharacter .. ~~ ("." ~~ DigitCharacter ..) ...]
+PacletPageWebAssets[]["Version"]
 ```

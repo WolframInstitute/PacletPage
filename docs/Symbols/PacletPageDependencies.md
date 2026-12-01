@@ -12,7 +12,7 @@ RelatedTutorials: [CachingADocumentationBuild]
 
 ## Usage
 
-`PacletPageDependencies[dir, file]` gives what the markdown page *file* of the paclet in *dir* depends on: the symbols it names, every symbol those reach, and the code its cache key holds.
+<code>[PacletPageDependencies]()[*dir*, *file*]</code> returns the symbols and source files that determine the documentation build key of the Markdown page *file* in *dir*.
 
 ## Details & Options
 
@@ -23,14 +23,13 @@ RelatedTutorials: [CachingADocumentationBuild]
 | `"Named"` | the paclet's and its dependencies' symbols that the page's markdown names |
 | `"Reached"` | those symbols and every symbol they use, directly or through others |
 | `"Graph"` | the graph of the reached symbols |
-| `"Code"` | the code in the page's cache key: the digests of the named symbols' cones and the shared part |
-| `"Shared"` | the part of the code every page shares |
+| `"Code"` | The page's code digest, computed from the named symbols' cones and shared inputs |
+| `"Shared"` | The digest of inputs shared by all pages |
 
-- `BuildPacletDocumentation` converts the page again when `"Code"` changes, which it does when the definition of a reached symbol changes, or the shared part.
-- A page names a symbol by its full name or by its own name, anywhere in its markdown: in its code, its text and its front matter. The page's file name is a name too.
-- The following options can be given:
+- <code>[BuildPacletDocumentation]()</code> includes the code digest in the page's notebook key. Compare `"Shared"` separately to distinguish a change common to all pages from a change in the definitions this page reaches.
+- The scanner matches qualified or unqualified symbol names in the Markdown, including code, prose and frontmatter. It also checks the file name.
 
-| Option | Default | Description |
+| | | |
 |---|---|---|
 | `"Dependencies"` | `Automatic` | the paclets scanned with the paclet |
 | `"CacheDirectory"` | `Automatic` | where the scan is kept, by default `build/cache` |
@@ -39,27 +38,35 @@ RelatedTutorials: [CachingADocumentationBuild]
 | `"Converter"` | `Automatic` | the converter, which is part of the shared part |
 | `"Monitor"` | `False` | whether to print a line at each step of the scan |
 
-- The options are those of the build whose key is asked for: with other values the code is another.
+- Use the same converter, source dependencies and cache-key options as the build you are diagnosing.
 
 ## Basic Examples
 
-A copy of the example paclet that comes with PacletPage:
+Copy the bundled Greetings example paclet:
 
 ```wl
 dir = CopyDirectory[PacletObject["WolframInstitute/PacletPage"]["AssetLocation", "Example"], FileNameJoin[{$TemporaryDirectory, CreateUUID["Greetings-"]}]];
 ```
 
-What the page of `Greet` depends on:
+Inspect the inputs to the code key for the Greet reference page:
 
 ```wl
 dependencies = PacletPageDependencies[dir, FileNameJoin[{dir, "docs", "Symbols", "Greet.md"}]]
 ```
 
-The symbols it names:
+List the symbols named directly by the page:
 
 ```wl
 dependencies["Named"]
 ```
+
+List the definitions reachable from those symbols:
+
+```wl
+dependencies["Reached"]
+```
+
+Remove the temporary copy:
 
 ```wl
 DeleteDirectory[dir, DeleteContents -> True]

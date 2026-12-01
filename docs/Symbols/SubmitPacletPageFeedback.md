@@ -12,9 +12,9 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Usage
 
-<code>[SubmitPacletPageFeedback]()[*spec*, *feedback*]</code> submits documentation feedback for the paclet *spec* to the paclet's published feedback form, recording it in the same `Databin` as the published documentation site.
+<code>[SubmitPacletPageFeedback]()[*spec*, *feedback*]</code> sends feedback to the deployed form for the paclet or documentation URI *spec*.
 
-<code>[SubmitPacletPageFeedback]()[*spec*, *page*, *feedback*]</code> records the feedback against the documentation page *page* of *spec*.
+<code>[SubmitPacletPageFeedback]()[*spec*, *page*, *feedback*]</code> records the feedback against the specified documentation page.
 
 ## Details & Options
 
@@ -24,9 +24,8 @@ RelatedTutorials: [PublishingADocumentationSite]
 - *feedback* is either a non-empty text string or an `Association` containing `"Feedback"` along with any of `"Where"`, `"Expected"`, `"Email"`, `"Page"`, `"Title"`, `"Link"`, `"View"`, `"Notebook"`, and `"Attachments"`. Keys inside *feedback* take precedence over options of the same name.
 - On success, `SubmitPacletPageFeedback` returns an association `<|"Submitted" -> True, "Paclet" -> ..., "Page" -> ..., "FeedbackURL" -> ..., "AllFeedbackURL" -> ...|>`.
 - Empty feedback returns `Failure["EmptyFeedback", ...]`, an invalid email address returns `Failure["InvalidEmail", ...]`, a paclet without a deducible feedback URL returns `Failure["NoFeedbackURL", ...]`, and an unsuccessful HTTP submission returns `Failure["FeedbackSubmitFailed", ...]`.
-- The following options can be given:
 
-| Option | Default | Description |
+| | | |
 |---|---|---|
 | `"FeedbackURL"` | `Automatic` | explicit feedback form URL, overriding the URL deduced from *spec* |
 | `"Where"` | `""` | section, example, or cell where the problem appears |
@@ -40,29 +39,34 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Basic Examples
 
-Submit feedback for a paclet page by its `paclet:` URI:
+Send a report about a particular section using its documentation URI:
 
 ```wl
 #| eval: false
 SubmitPacletPageFeedback[
-    "paclet:WolframInstitute/PacletPage/ref/PacletPage",
-    "The LayoutControls option could show an example with LeftSidebar only.",
+    "paclet:Publisher/MyPaclet/ref/ExampleFunction",
+    "The second example omits the input data.",
     "Where" -> "Basic Examples"
 ]
 ```
 
-Submit structured feedback with an attachment:
+---
+
+Send a report with a screenshot from the current directory:
 
 ```wl
 #| eval: false
-SubmitPacletPageFeedback[
-    "WolframInstitute/PacletPage",
-    "ref/PacletPage",
-    <|
-        "Feedback" -> "Sidebar splitter jumps slightly on first drag.",
-        "Where" -> "Left rail",
-        "Expected" -> "Smooth resize from the current width.",
-        "Attachments" -> {File["screenshot.png"]}
-    |>
-]
+SubmitPacletPageFeedback["Publisher/MyPaclet", "ref/ExampleFunction", <|
+    "Feedback" -> "The graph labels overlap in the narrow layout.",
+    "Expected" -> "Each label is readable.",
+    "Attachments" -> {File["screenshot.png"]}
+|>]
+```
+
+## Possible Issues
+
+Validate a report that contains only whitespace:
+
+```wl
+SubmitPacletPageFeedback["Publisher/MyPaclet", " "]
 ```

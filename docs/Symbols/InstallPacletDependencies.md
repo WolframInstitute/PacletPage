@@ -12,7 +12,9 @@ RelatedTutorials: [DependencyManagement]
 
 ## Usage
 
-<code>[InstallPacletDependencies]()[*owner*, *names*]</code> installs the selected dependencies and runs their declared readiness checks.
+<code>[InstallPacletDependencies]()[*owner*]</code> installs the dependencies declared by *owner* and runs their readiness checks.
+
+<code>[InstallPacletDependencies]()[*owner*, *names*]</code> installs the selected dependencies.
 
 ## Details & Options
 
@@ -34,14 +36,44 @@ RelatedTutorials: [DependencyManagement]
 - Installing, updating and removing a Git dependency run one at a time across kernels. While another kernel is working on the same library, a call waits ten seconds and then gives a `"DependencyBusy"` failure.
 - A failure for one declared library leaves the other selections available for installation. An unknown selection is rejected before any installation starts.
 
+| | | |
+|---|---|---|
+| `"CheckReadiness"` | `True` | Run the consumer's readiness checks |
+| `"Pinned"` | `False` | Apply each dependency's build-time pin |
+| `"TargetDirectory"` | `Automatic` | Directory to receive the installs. `Automatic` uses the user paclet repository |
+
 ## Basic Examples
 
-The Wolfram System already supplies `PacletTools`. Installing the declared dependency returns that copy.
+Declare a dependency on the system-supplied PacletTools paclet:
 
 ```wl
-consumer = PacletObject[<|"Name" -> "Demo/Consumer", "Version" -> "1.0", "Dependencies" -> {"PacletTools"}|>];
+consumer = PacletObject[<|
+    "Name" -> "Demo/Consumer",
+    "Version" -> "1.0",
+    "Dependencies" -> {"PacletTools"}
+|>]
 ```
 
+Install all declared dependencies and reuse the compatible system copy:
+
 ```wl
-InstallPacletDependencies[consumer, "PacletTools"]
+InstallPacletDependencies[consumer]
+```
+
+---
+
+Declare a dependency on the system-supplied PacletTools paclet:
+
+```wl
+consumer = PacletObject[<|
+    "Name" -> "Demo/Consumer",
+    "Version" -> "1.0",
+    "Dependencies" -> {"PacletTools"}
+|>]
+```
+
+Select PacletTools and skip its readiness check:
+
+```wl
+InstallPacletDependencies[consumer, "PacletTools", "CheckReadiness" -> False]
 ```

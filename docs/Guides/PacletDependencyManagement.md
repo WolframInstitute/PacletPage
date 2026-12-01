@@ -13,18 +13,18 @@ RelatedTutorials: [DependencyManagement, UsingTheDependencyDialog]
 
 ## Abstract
 
-A paclet can offer additional computations through optional libraries. Its `PacletInfo.wl` declares the libraries and their sources. Users can inspect local versions, test a runtime, install compatible releases and manage them in a notebook or a script.
+Declare libraries in a paclet's `PacletInfo.wl`. Inspect the versions installed on this computer, check readiness, and manage required and optional libraries from a notebook or a script.
 
 ## Functions
 
-### Discovering libraries
+### Inspect libraries
 
-- `PacletDependencyInformation` read declarations, versions and readiness for one consumer
-- `PacletDependencyReport` expand a snapshot in a notebook or extract its records
-- `PacletDependencyDialog` review and manage its libraries in a desktop notebook
+- `PacletDependencyInformation` inspect declarations, versions and readiness
+- `PacletDependencyReport` inspect or extract records from a dependency snapshot
+- `PacletDependencyDialog` manage a paclet's libraries in a desktop notebook
 
-### Managing installations
+### Install, update and remove
 
-- `InstallPacletDependencies` install selected libraries and run their checks
-- `UpdatePacletDependencies` update installed libraries to newer compatible versions
-- `UninstallPacletDependencies` remove user-installed copies of selected libraries
+- `InstallPacletDependencies` install selected libraries and run their readiness checks
+- `UpdatePacletDependencies` update installed libraries to compatible releases
+- `UninstallPacletDependencies` remove user-installed copies of optional libraries

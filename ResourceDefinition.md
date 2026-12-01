@@ -19,73 +19,66 @@ RelatedResources: [ToneAr/LocalDeploy]
 
 ## Details & Options
 
-- PacletPage takes a paclet from the markdown in its `docs/` folder to a published paclet with a documentation site: the documentation notebooks, the paclet resource deployed to the cloud, the submission to the Paclet Repository, and the site, each step without a front end.
-- The site frames the published pages: a filter over every title and keyword, the definition notebook, the guide tree and the tutorials in one rail, the symbols in another, and each page rendered from the notebook behind it, with the links between pages kept inside the site.
-- Every page has a feedback panel and a toggle to its source. What readers send is stored in a Databin of the publishing account, and the team reads it on a page of its own, open to the account, named readers and whole email domains.
-- A site frames pages published either on the Paclet Repository or as a paclet resource deployed to a cloud account.
-- A large paclet builds on parallel kernels and processes, and only what changed: each page's notebook is cached under a key of everything it depends on, in a directory a build server can keep between runs.
-- A release is checked before anything is published: the archive must hold every documentation page and load alone in a fresh kernel, a version already published from another commit is refused, and nothing outside the paclet is packed.
-- Publishing uses the connected Wolfram Cloud account: the resource, the site, its feedback form and the team's pages are cloud objects, and the feedback is kept in a Databin.
+- PacletPage converts Markdown in `docs/` to Wolfram documentation notebooks. It can build and verify a release archive and publish a documentation site to Wolfram Cloud.
+- The site indexes guides, tutorials and reference pages. Readers can filter the index and follow links between pages within the site.
+- The publisher can provide authoring notebooks or Markdown as sources. The site can also collect reader feedback in a Databin owned by the publishing account.
+- Documentation notebooks, example results and web renders have separate caches. The build report identifies which pages were converted and which reused a cached notebook.
+- Cloud publishing uses the connected account. A dry run prepares and checks the archive without deploying or submitting it.
 
 ## Usage
 
-[BuildPacletDocumentation]() converts a paclet's markdown into documentation notebooks, [DeployPacletResource]() deploys its resource, [SubmitPacletResource]() submits it to the Paclet Repository, and [PublishPacletPage]() does all of it and publishes the site. [PacletPageCatalog]() reads the published pages of a paclet, [PacletPageFiles]() makes the site's pages, [DeployPacletPage]() publishes them with a feedback form, [PacletPageFeedback]() and [SetPacletPageFeedbackStatus]() triage the feedback, and [CheckPacletPage]() and [SetPacletPagePermissions]() keep the site working.
+Use [BuildPacletDocumentation]() to convert Markdown and [BuildPacletPageSite]() to preview the notebooks in a local site. Use [PublishPacletPage]() to deploy a paclet resource and its documentation site. Use [SubmitPacletResource]() to submit the paclet to the Wolfram Paclet Repository.
 
-[PacletDependencyInformation]() reads a consumer’s required and optional libraries from its `PacletInfo.wl`. [PacletDependencyDialog]() manages them in a desktop notebook. Scripts can use [InstallPacletDependencies](), [UpdatePacletDependencies]() and [UninstallPacletDependencies]().
+Use [PacletPageCatalog]() to inspect a paclet's documentation and [PacletPage]() to embed a notebook in a documentation shell. Use [PacletDependencyInformation]() and [PacletDependencyDialog]() to inspect and manage a paclet's required and optional libraries.
 
 ## Basic Examples
 
-The catalog of a paclet on the Paclet Repository: its pages, the notebook behind each, and its guide tree:
+Copy the bundled Greetings paclet to a temporary directory:
 
 ```wl
-PacletPageCatalog["Wolfram/AccessibleColors"]
+dir = CopyDirectory[
+    PacletObject["WolframInstitute/PacletPage"]["AssetLocation", "Example"],
+    FileNameJoin[{$TemporaryDirectory, CreateUUID["Greetings-"]}]
+]
 ```
 
----
-
-The two pages of a site for that paclet, by size in characters:
+Build its documentation and definition notebooks:
 
 ```wl
-PacletPageFiles[PacletPageCatalog["Wolfram/AccessibleColors"]] // Map[StringLength]
+build = BuildPacletDocumentation[dir, "Parallel" -> False]
 ```
 
----
-
-Check a published site, PacletPage's own, as an anonymous reader would:
+Inspect the catalog of the built pages:
 
 ```wl
-CheckPacletPage[PacletPageCatalog["https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage"], "https://www.wolframcloud.com/obj/wolframinstitute/PacletPage"]
+catalog = PacletPageCatalog[File[dir]]
 ```
 
-## Scope
-
-### Documentation from markdown
-
-A copy of the small example paclet that comes with PacletPage, whose documentation is markdown under `docs/`:
+Find the notebook for the Greet reference page:
 
 ```wl
-dir = CopyDirectory[PacletObject["WolframInstitute/PacletPage"]["AssetLocation", "Example"], FileNameJoin[{$TemporaryDirectory, CreateUUID["Greetings-"]}]];
+catalog["Pages", "ref/Greet", "File"]
 ```
 
-Its documentation notebooks and its definition notebook:
-
-```wl
-BuildPacletDocumentation[dir]
-```
+Remove the temporary copy:
 
 ```wl
 DeleteDirectory[dir, DeleteContents -> True]
 ```
 
+## Scope
+
 ### A deployed paclet
 
-The catalog of PacletPage's own resource, deployed to the Wolfram Institute's cloud account:
+Read the catalog of a public Wolfram Cloud paclet resource:
 
 ```wl
-catalog = PacletPageCatalog["https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage"]
+catalog = PacletPageCatalog[
+    "https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage/"
+]
 ```
 
-Its pages, by kind; the resource page is a page of its own:
+Group its page identifiers by kind:
 
 ```wl
 GroupBy[catalog["Pages"], #Kind &, Keys]
@@ -93,7 +86,7 @@ GroupBy[catalog["Pages"], #Kind &, Keys]
 
 ## Hero Image
 
-PacletPage's own documentation site, which PacletPage built and published: a reference page with its Feedback panel open, the markdown the page was built from, and the resource page. Loaded from the paclet's registered `Hero` asset:
+Load the preview of the documentation site, its source view, and its resource page:
 
 ```wl
 Import[PacletObject["WolframInstitute/PacletPage"]["AssetLocation", "Hero"], "WXF"]

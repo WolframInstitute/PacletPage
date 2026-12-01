@@ -12,14 +12,14 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Usage
 
-`DeployPacletPageFeedback[name]` publishes the feedback form of the site `name` and the team pages that list what it collects.
+<code>[DeployPacletPageFeedback]()[*name*]</code> publishes the feedback form and team pages for the site *name* and returns their URLs.
 
 ## Details & Options
 
 - `DeployPacletPage` calls `DeployPacletPageFeedback`; call it alone to change the form or the team.
 - Everything lives in the directory `name <> "Feedback"`:
 
-| Object | Permissions | Purpose |
+| | | |
 |---|---|---|
 | `Form` | public | the form: what is wrong, where, what was expected, an email, up to three files, and the page's identity |
 | `All` | the team | every entry, newest first, with its status, attachments and the code that finds it |
@@ -33,9 +33,8 @@ RelatedTutorials: [PublishingADocumentationSite]
 - The form takes no cloud security token, since the site's panel posts to it directly. A hidden field that people leave empty turns a robot's submission into a thank-you that stores nothing; every field is clipped to a fixed length and a file over 20 MB is dropped.
 - A browser posts the panel's text as UTF-8 bytes that the cloud hands over one byte per character; the form reads them back as text. Text is stored in the Databin as ASCII, every character past ASCII written as `\uXXXX`, and read back as it was written.
 - `SetStatus` refuses a request a browser sends, so no web page can change a status on a reader's behalf.
-- The following options can be given:
 
-| Option | Default | Description |
+| | | |
 |---|---|---|
 | `"Title"` | `Automatic` | the name the pages give the documentation |
 | `"Domains"` | `{}` | email domains whose signed-in accounts are on the team |
@@ -46,20 +45,28 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Basic Examples
 
-Publish the feedback of the site `"PacletPage"`, readable by the accounts of two email domains:
+Publish the feedback form with an explicit reviewer in the connected account:
 
 ```wl
-feedback = DeployPacletPageFeedback["PacletPage", "Title" -> "Paclet Documentation Sites", "Domains" -> {"wolframinstitute.org", "wolfram.com"}]
+#| eval: false
+feedback = DeployPacletPageFeedback["MyDocs",
+    "Title" -> "My Paclet Documentation",
+    "Readers" -> {"docs@example.org"}
+]
 ```
 
-The form, which the site's Feedback panel posts to:
+Open the published team page:
 
 ```wl
-Hyperlink[feedback["Form"]]
+#| eval: false
+Hyperlink[feedback["All"]]
 ```
 
-Who is on the team that may read the entries:
+---
+
+Publish a private form to review its layout before opening it to readers:
 
 ```wl
-feedback["Team"]
+#| eval: false
+DeployPacletPageFeedback["MyDocsPreview", Permissions -> "Private"]
 ```

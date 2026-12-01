@@ -12,21 +12,16 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Usage
 
-`CheckPacletPage[catalog, name]` checks that the site `name`, the pages it frames and its feedback form are reachable, and gives a report.
+<code>[CheckPacletPage]()[*catalog*, *site*]</code> checks the published site and selected documentation pages and returns a report of the checks.
 
 ## Details & Options
 
-- Every request is made the way a reader's browser makes it: anonymously, without the kernel's cloud session.
-- The checks: the site and its frame's page are public; the catalog left out no published page, a page whose notebook it could not read (its `"LeftOut"`); each checked page's notebook renders, and the page the resource page or the repository links to is served; on the Paclet Repository, the pages still show the notebooks the catalog names; the feedback form and `Me` are public; and the team's pages are closed to anonymous readers.
-- A notebook that answers 403 is not public: `SetPacletPagePermissions` repairs it. One that answers 404 is gone; on the Paclet Repository that means the paclet was updated, and the site has to be published again from a new catalog.
-- The report has `"OK"`, `"Site"`, `"Failed"`, the checks that failed, and `"Checks"`, a `Dataset` with one row per check.
-- With `"Feedback" -> "Send"`, an example entry is sent as the site's Feedback panel sends it, with an image attached: the check passes when the form answers with its thank-you page and the entry and its attachment are stored. The entry is then set `"not a defect"`, so the team's list keeps it out of the open ones. Reading it back takes the account's cloud session.
-- The pages are requested sixteen at a time, by an external curl, found on the `PATH` (and on Windows in its System32), never by the kernel's own transfers, which Wolfram 15.0 runs on a thread that can crash the kernel. Without curl, every check fails and `PacletPage::nocurl` says why.
-- With `"Wait"`, the checks that fail run again every 10 seconds until they pass or the time is up: a site checked right after it is published may have pages the cloud has not rendered yet.
-- `name` is a site of the connected account, or the URL of a site in any account.
-- The following options can be given:
+- Supply a full site URL, or a name in the connected Wolfram Cloud account. Checks request the shell, frame, selected notebook pages and feedback endpoints as a public reader.
+- The report contains `"OK"`, `"Site"`, `"Failed"` and `"Checks"`. The `"Checks"` dataset includes the URL and outcome of each check. A forbidden notebook usually indicates a permission problem. A missing notebook can indicate that the catalog needs updating.
+- Run the check with `"Wait"` after publication to retry failures while the new pages become available. An external `curl` executable is required.
+- The default feedback check reads the published endpoints. `"Feedback" -> "Send"` additionally submits a test entry, checks its attachment and marks the entry `"not a defect"`. Use it when you intend to write to the site's feedback Databin.
 
-| Option | Default | Description |
+| | | |
 |---|---|---|
 | `"Pages"` | `10` | how many pages to check, the root guide first, or `All` |
 | `"Feedback"` | `True` | whether to check the feedback form and the team's pages; `"Send"` also sends an example entry |
@@ -35,42 +30,44 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Basic Examples
 
-The catalog of PacletPage's own published documentation:
+Read the catalog for the published PacletPage resource:
 
 ```wl
-catalog = PacletPageCatalog["https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage"];
+catalog = PacletPageCatalog[
+    "https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage/"
+]
 ```
 
-Check its site, every page of it:
+Check the site and its root guide as a public reader:
 
 ```wl
-report = CheckPacletPage[catalog, "https://www.wolframcloud.com/obj/wolframinstitute/PacletPage", "Pages" -> All]
+check = CheckPacletPage[catalog, "https://www.wolframcloud.com/obj/wolframinstitute/PacletPage", "Pages" -> 1]
 ```
 
-Whether everything is reachable:
+Read whether every requested check passed:
 
 ```wl
-report["OK"]
+check["OK"]
 ```
 
-The checks that did not pass:
+Inspect any failed checks:
 
 ```wl
-report["Checks"][Select[! #OK &]]
+check["Checks"][Select[! #OK &]]
 ```
 
-## Options
+---
 
-### Feedback
-
-The catalog of PacletPage's own published documentation:
+Read the catalog for the published PacletPage resource:
 
 ```wl
-catalog = PacletPageCatalog["https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage"];
+catalog = PacletPageCatalog[
+    "https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage/"
+]
 ```
 
-Check the site and its pages alone:
+Check navigation independently of the feedback endpoints:
 
 ```wl
-CheckPacletPage[catalog, "https://www.wolframcloud.com/obj/wolframinstitute/PacletPage", "Feedback" -> False]
+CheckPacletPage[catalog, "https://www.wolframcloud.com/obj/wolframinstitute/PacletPage", "Pages" -> 1, "Feedback" -> False]
 ```

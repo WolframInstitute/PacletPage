@@ -12,11 +12,11 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Usage
 
-`SetPacletPageFeedbackStatus[name, id, status, note]` records that the feedback entry `id` of the site `name` is `"open"`, `"decided"`, `"fixed"`, `"follow-up"` or `"not a defect"`, with `note`.
+<code>[SetPacletPageFeedbackStatus]()[*name*, *id*, *status*]</code> records the status of feedback entry *id* for site *name*.
 
-`SetPacletPageFeedbackStatus[name, id, status]` records the status with no note.
+<code>[SetPacletPageFeedbackStatus]()[*name*, *id*, *status*, *note*]</code> records the status and a note.
 
-`SetPacletPageFeedbackStatus[name, {update1, update2, ...}]` records several statuses at once.
+<code>[SetPacletPageFeedbackStatus]()[*name*, {*update₁*, *update₂*, …}]</code> records a list of updates in one request.
 
 ## Details & Options
 
@@ -28,37 +28,32 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Basic Examples
 
-An example entry, sent the way the site's Feedback panel sends it:
+Record that a reported problem has been fixed and leave a note for the team:
 
 ```wl
-URLRead[HTTPRequest["https://www.wolframcloud.com/obj/wolframinstitute/PacletPageFeedback/Form", <|"Method" -> "POST", "Body" -> {
-    "Feedback" -> "An example entry sent by the SetPacletPageFeedbackStatus page.",
-    "Page" -> "ref/SetPacletPageFeedbackStatus", "Title" -> "SetPacletPageFeedbackStatus", "View" -> "built page"
-}|>]]
+#| eval: false
+SetPacletPageFeedbackStatus[
+    "MyDocs", "20261201-120000-abcdef12", "fixed", "Rebuilt the example with its output."
+]
 ```
 
-The example entries the documentation has sent that are still open:
+---
+
+Mark an entry for follow-up:
 
 ```wl
-open = PacletPageFeedback["PacletPage"][Select[StringStartsQ[#Feedback, "An example entry"] && #Status === "open" &], {"ID", "Page", "Status"}]
+#| eval: false
+SetPacletPageFeedbackStatus["MyDocs", "20261201-120000-abcdef12", "follow-up"]
 ```
 
-Record that each is not a defect, so the team's list of open entries holds only readers' feedback:
+---
+
+Apply two decisions in one request:
 
 ```wl
-SetPacletPageFeedbackStatus["PacletPage", #, "not a defect", "an example sent by the documentation"] & /@ Normal[open[All, "ID"]]
-```
-
-Where they stand now:
-
-```wl
-PacletPageFeedback["PacletPage"][Select[MemberQ[Normal[open[All, "ID"]], #ID] &], {"ID", "Status", "Note"}]
-```
-
-## Possible Issues
-
-A status that is not one of the five gives a message:
-
-```wl
-SetPacletPageFeedbackStatus["PacletPage", "20261010-120000-abcdef12", "closed"]
+#| eval: false
+SetPacletPageFeedbackStatus["MyDocs", {
+    "20261201-120000-abcdef12" -> "fixed",
+    {"20261201-121500-fedcba98", "decided", "Add a second example."}
+}]
 ```

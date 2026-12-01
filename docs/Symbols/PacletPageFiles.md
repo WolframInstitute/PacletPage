@@ -12,17 +12,14 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Usage
 
-`PacletPageFiles[catalog]` gives the site's pages for `catalog`, an association of the file names `"index.html"` and `"page.html"` with their HTML.
+<code>[PacletPageFiles]()[*catalog*]</code> returns an association of the generated HTML files for the documentation site described by *catalog*.
 
 ## Details & Options
 
-- `"index.html"` is the site: a header with a filter over every page, the resource, the guide tree and the tutorials in the left rail, the symbols in the right rail, and a frame for the pages.
-- `"page.html"` is the page the frame shows: it paints the cloud's static render of a page's notebook, then the Wolfram notebook embedder makes it live in place. For the resource, it shows the resource page as published. It carries the Feedback button and the toggle between a page and its source: the resource's source is its definition notebook, every other page's its authoring notebook when the site publishes them. Links to the paclet's own pages open in the site; other links open in a new tab.
-- The pages are ASCII, with every character past ASCII as a character reference, so they read right whatever character set a server declares.
-- Served by any web server, the two files are a working preview of the site, `"index.html"` at `/` and `"page.html"` beside it. `DeployPacletPage` publishes them with their URLs filled in.
-- The following options can be given:
+- The result contains `"index.html"`, the site shell with navigation and filtering, and `"page.html"`, the notebook frame with page actions such as **Feedback** and **View source**.
+- Serve both files from the same directory to preview the site. The frame uses the notebook URLs from the catalog. Use <code>[BuildPacletPageSite]()</code> to render local notebooks or <code>[DeployPacletPage]()</code> to publish a site with its absolute URLs.
 
-| Option | Default | Description |
+| | | |
 |---|---|---|
 | `"SiteURL"` | `""` | the site's own URL, which the feedback links back to |
 | `"PageURL"` | `"page.html"` | the URL of `"page.html"`, from the site |
@@ -61,114 +58,46 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Basic Examples
 
-The catalog of a paclet on the Paclet Repository:
+Read the catalog of Accessible Colors from the Paclet Repository:
 
 ```wl
-catalog = PacletPageCatalog["Wolfram/AccessibleColors"];
+catalog = PacletPageCatalog["Wolfram/AccessibleColors"]
 ```
 
-The site's two pages, each tens of thousands of characters of HTML; their first lines:
+Generate the shell and page HTML and measure each file's character count:
 
 ```wl
-PacletPageFiles[catalog] // Map[Snippet[#, 8] &]
+files = PacletPageFiles[catalog] // Map[StringLength]
 ```
 
-Their sizes in characters:
+---
+
+Read the catalog of Accessible Colors from the Paclet Repository:
 
 ```wl
-PacletPageFiles[catalog] // Map[StringLength]
+catalog = PacletPageCatalog["Wolfram/AccessibleColors"]
+```
+
+Generate a site with a blue accent and inspect the emitted accent declaration:
+
+```wl
+PacletPageFiles[catalog, "Accent" -> RGBColor[0.1, 0.4, 0.8]]["index.html"] //
+    StringCases["--pp-accent: " ~~ Shortest[__] ~~ ";"]
 ```
 
 ## Options
 
-### Accent
-
-The catalog of a paclet on the Paclet Repository:
-
-```wl
-catalog = PacletPageCatalog["Wolfram/AccessibleColors"];
-```
-
-A different accent color, on both pages:
-
-```wl
-PacletPageFiles[catalog, "Accent" -> RGBColor[0.1, 0.4, 0.8]] // Map[StringCases["--pp-accent: " ~~ Shortest[__] ~~ ";"]]
-```
-
-### FeedbackEmail
-
-The catalog of a paclet on the Paclet Repository:
-
-```wl
-catalog = PacletPageCatalog["Wolfram/AccessibleColors"];
-```
-
-An address makes the Feedback button open a prefilled email when the site has no feedback form:
-
-```wl
-PacletPageFiles[catalog, "FeedbackEmail" -> "docs@example.org"]["page.html"] // StringContainsQ["docs@example.org"]
-```
-
 ### VersionLabel
 
-The catalog of a paclet on the Paclet Repository:
+Read the catalog of Accessible Colors from the Paclet Repository:
 
 ```wl
-catalog = PacletPageCatalog["Wolfram/AccessibleColors"];
+catalog = PacletPageCatalog["Wolfram/AccessibleColors"]
 ```
 
-The version it is published at, which the header shows under the site's name:
+Include the version next to the site title:
 
 ```wl
-PacletPageFiles[catalog, "VersionLabel" -> True]["index.html"] // StringCases["<span class=\"pp-ver\">" ~~ Shortest[__] ~~ "</span>"]
-```
-
-### Footer
-
-The catalog of a paclet on the Paclet Repository:
-
-```wl
-catalog = PacletPageCatalog["Wolfram/AccessibleColors"];
-```
-
-A footer names the PacletPage the site was made with and links to its documentation:
-
-```wl
-PacletPageFiles[catalog, "Footer" -> True]["index.html"] // StringCases["<footer" ~~ Shortest[__] ~~ "</footer>"]
-```
-
-## Applications
-
-The catalog of a paclet on the Paclet Repository:
-
-```wl
-catalog = PacletPageCatalog["Wolfram/AccessibleColors"];
-```
-
-Preview its site on this computer, served by the Wolfram Language itself with `LocalDeploy` from the Paclet Repository:
-
-```wl
-PacletInstall["ToneAr/LocalDeploy"];
-Needs["ToneAr`LocalDeploy`"]
-```
-
-The site at `/`, the frame's page beside it, served by one parallel kernel, where `LocalDeploy` by default launches as many as twelve:
-
-```wl
-preview = LocalDeploy[URLDispatcher[{
-    "/page.html" -> HTTPResponse[PacletPageFiles[catalog]["page.html"], <|"ContentType" -> "text/html; charset=utf-8"|>],
-    "/" -> HTTPResponse[PacletPageFiles[catalog]["index.html"], <|"ContentType" -> "text/html; charset=utf-8"|>]
-}], "InitialKernelCount" -> 1]
-```
-
-It answers while the kernel is idle, at its URL:
-
-```wl
-URLRead[preview["URL"], "StatusCode"]
-```
-
-Stop it:
-
-```wl
-DeleteObject[preview]
+PacletPageFiles[catalog, "VersionLabel" -> True]["index.html"] //
+    StringCases["<span class=\"pp-ver\">" ~~ Shortest[__] ~~ "</span>"]
 ```

@@ -12,7 +12,7 @@ RelatedTutorials: [DependencyManagement]
 
 ## Usage
 
-<code>[UninstallPacletDependencies]()[*owner*, *names*]</code> removes user-installed versions of the selected optional dependencies.
+<code>[UninstallPacletDependencies]()[*owner*, *names*]</code> removes user-installed copies of selected optional dependencies declared by *owner*.
 
 ## Details & Options
 
@@ -25,16 +25,36 @@ RelatedTutorials: [DependencyManagement]
 
 ## Basic Examples
 
-After installing the consumer from the Dependency Management tutorial, remove its optional type checker.
+Declare a private optional library that has no local installation:
 
 ```wl
-#| eval: false
-UninstallPacletDependencies["Demo/Consumer", "WolframInstitute/TypeTheory"]
+consumer = PacletObject[<|
+    "Name" -> "Demo/Consumer",
+    "Version" -> "1.0",
+    "Dependencies" -> {<|"Name" -> "Demo/OptionalTools", "Optional" -> True|>}
+|>]
 ```
 
-Inspect the locally visible dependencies after removal.
+Request removal of an optional dependency that is already absent:
 
 ```wl
-#| eval: false
-PacletDependencyInformation["Demo/Consumer"]
+UninstallPacletDependencies[consumer, "Demo/OptionalTools"]
+```
+
+---
+
+Declare a dependency on the system-supplied PacletTools paclet:
+
+```wl
+consumer = PacletObject[<|
+    "Name" -> "Demo/Consumer",
+    "Version" -> "1.0",
+    "Dependencies" -> {"PacletTools"}
+|>]
+```
+
+Check the result of requesting removal of a required dependency:
+
+```wl
+UninstallPacletDependencies[consumer, "PacletTools"]
 ```

@@ -11,21 +11,18 @@ RelatedGuides: [PacletPage]
 
 ## Usage
 
-<code>[PacletPage]()[*spec*, *page*]</code> gives the documentation page *page* of the local or installed paclet *spec* as an [XMLElement]() shell holding the three-column PacletPage layout: header, guide tree and tutorials, the page's live [Notebook]() in the center frame, symbols rail, and footer.
+<code>[PacletPage]()[*spec*]</code> returns the documentation landing page of the local or installed paclet *spec* as an [XMLElement](). A documentation URI selects its addressed page.
 
-<code>[PacletPage]()[*spec*]</code> gives the paclet's main guide, or the addressed page when *spec* is a `paclet:` URI.
+<code>[PacletPage]()[*spec*, *page*]</code> returns the named documentation page, with a [Notebook]() in the shell's content area.
 
 ## Details & Options
 
-- *spec* is a paclet directory, `File[dir]`, a `PacletObject`, the name of an installed paclet such as `"WolframInstitute/PacletPage"`, a local catalog from `PacletPageCatalog`, or a `paclet:` URI such as `"paclet:WolframInstitute/PacletPage/ref/PacletPage"`.
-- *page* is `Automatic` for the main guide (or first tutorial or symbol when the paclet has no guide), a `paclet:` URI of the paclet, a page id such as `"ref/Function"`, `"guide/Name"` or `"tutorial/Name"`, or a bare page or symbol name.
-- The result is `XMLElement["div", {"class" -> "pp-shell ...", "data-paclet-page" -> ..., "data-paclet-id" -> ..., "data-paclet-title" -> ...}, {...}]`, holding the header (`.pp-hdr`), the main layout (`.pp-main`) with the left navigation rail (`.pp-side`), the center frame (`.pp-content`) containing the page's live `Notebook[...]` expression, and the right symbols rail (`.pp-side-right`), optionally followed by the footer (`.pp-ftr`).
-- Navigation links carry `href` set to each page's `paclet:` URI, `data-id` set to its page id, and `data-kw` with its lowercase keywords. The active page carries the `active` class and expands its enclosing guide branches.
-- Nothing is read from the cloud, built or rendered, and no front end is asked: any Wolfram kernel computes the expression from the paclet's files, caching each directory's catalog by notebook count and modification times.
-- Missing paclets return `Failure["PacletNotFound", ...]`, directories without documentation notebooks return `Failure["PacletPageCatalog", ...]`, unknown pages return `Failure["PacletPageNotFound", ...]`, unreadable notebooks return `Failure["PacletPageUnreadable", ...]`, and invalid option values return `Failure["InvalidOption", ...]`.
-- The following options can be given:
+- Supply an installed paclet name, a paclet directory, a `File`, a `PacletObject` or a local catalog. The requested page can be an identifier such as `"ref/Name"`, one of that paclet's `paclet:` URIs, or `Automatic` for the home page.
+- The result is a shell `XMLElement` with the page's notebook in the content area. Navigation elements carry their page identifiers and `paclet:` targets for the host to handle.
+- Load <code>[PacletPageWebAssets]()</code> in the host to style the shell and mount its controls. An installed archive may supply default shell options. Explicit options take precedence.
+- The function reads local documentation notebooks and can run in a kernel without a front end. A missing paclet, documentation tree or page returns a `Failure`.
 
-| Option | Default | Description |
+| | | |
 |---|---|---|
 | `"Filter"` | `""` | initial filter text matching titles, names, or keywords; `False` or `None` omits the filter box |
 | `"StripTitleNumbers"` | `True` | whether leading numbering on a tutorial's or guide's title is left out of its entry |
@@ -55,23 +52,64 @@ RelatedGuides: [PacletPage]
 
 ## Basic Examples
 
-The main guide of an installed paclet:
+Copy the bundled Greetings example paclet to a temporary directory:
 
 ```wl
-#| eval: false
-PacletPage["WolframInstitute/PacletPage"]
+dir = CopyDirectory[
+    PacletObject["WolframInstitute/PacletPage"]["AssetLocation", "Example"],
+    FileNameJoin[{$TemporaryDirectory, CreateUUID["Greetings-"]}]
+]
 ```
 
-A symbol's page, addressed directly by its `paclet:` URI:
+Build the example's documentation notebooks:
 
 ```wl
-#| eval: false
-PacletPage["paclet:WolframInstitute/PacletPage/ref/PacletPage"]
+BuildPacletDocumentation[dir]
 ```
 
-Leave out the sidebar and fullscreen layout controls, which the shell includes by default:
+Obtain the shell and notebook for the Greet reference page:
 
 ```wl
-#| eval: false
-PacletPage["WolframInstitute/PacletPage", "LayoutControls" -> False]
+page = PacletPage[dir, "ref/Greet"]
+```
+
+Check whether the shell carries a notebook for the host to render:
+
+```wl
+!FreeQ[page, _Notebook]
+```
+
+Remove the temporary copy:
+
+```wl
+DeleteDirectory[dir, DeleteContents -> True]
+```
+
+---
+
+Copy the bundled Greetings example paclet to a temporary directory:
+
+```wl
+dir = CopyDirectory[
+    PacletObject["WolframInstitute/PacletPage"]["AssetLocation", "Example"],
+    FileNameJoin[{$TemporaryDirectory, CreateUUID["Greetings-"]}]
+]
+```
+
+Build the example's documentation notebooks:
+
+```wl
+BuildPacletDocumentation[dir]
+```
+
+Read the opening element of the default page with layout controls disabled:
+
+```wl
+First[PacletPage[dir, "LayoutControls" -> False]]
+```
+
+Remove the temporary copy:
+
+```wl
+DeleteDirectory[dir, DeleteContents -> True]
 ```

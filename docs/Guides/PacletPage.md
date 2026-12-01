@@ -13,39 +13,42 @@ RelatedTutorials: [PublishingADocumentationSite, CachingADocumentationBuild, Dep
 
 ## Abstract
 
-PacletPage takes a paclet from the markdown in its `docs/` folder to a published paclet with a documentation site. It converts the markdown into documentation notebooks, builds the paclet and deploys its resource to the cloud, submits it to the Paclet Repository, and publishes a site around the published pages: a filter over every page, the definition notebook, the guide tree and the tutorials in one rail, the symbols in another, each page rendered from the notebook behind it, with a feedback form, a page for the team that reads the feedback, and a toggle to each page's source. Every step runs without a front end, so a paclet's build and release need no scripts of their own.
+Build documentation notebooks from Markdown, preview them locally, and publish a navigable documentation site for a paclet. Use the same catalog to embed documentation in another Wolfram Language application.
 
 ## Functions
 
-### From markdown to a published paclet
-- `BuildPacletDocumentation` convert a paclet's markdown documentation into documentation notebooks
-- `DeployPacletResource` build the paclet afresh and deploy its resource to the cloud
-- `SubmitPacletResource` submit the paclet to the Paclet Repository
-- `PublishPacletPage` all of it, and the site, in one call
+### Build and preview
 
-### The documentation cache
-- `PacletDefinitionScan` each symbol's fingerprint, and the graph of what uses what
-- `PacletPageDependencies` the symbols a page names and reaches, and the code in its cache key
+- `BuildPacletDocumentation` convert Markdown sources to authoring notebooks
+- `BuildPacletPageSite` render a local HTML site from documentation notebooks
+- `PacletPageCatalog` index the pages of a local or published paclet
+- `PacletPageFiles` generate HTML for a documentation shell and its page frame
+- `PacletPage` embed the documentation shell and a live notebook
+- `PacletPageWebAssets` obtain the shell stylesheet and script
 
-### The site
-- `PacletPageCatalog` the pages of a published paclet or of a paclet directory, the notebook behind each, and the guide tree
-- `PacletPageFiles` the site's pages, to preview locally or to publish elsewhere
-- `PacletPageWebAssets` the shell's stylesheet and script, which a host such as Wolfram Studio loads to show a paclet's pages as its site does
-- `BuildPacletPageSite` the site rendered on this computer, without the cloud, to preview the documentation
-- `PacletPage` a page of a local or installed paclet's documentation as a three-column `XMLElement` shell with its live notebook
-- `DeployPacletPage` publish the site, with its feedback form, in the connected cloud account
+### Publish and maintain
 
-### Feedback
-- `DeployPacletPageFeedback` publish the feedback form and the team's pages
-- `SubmitPacletPageFeedback` submit documentation feedback from Wolfram Language to a paclet's published feedback form and Databin
-- `PacletPageFeedback` the feedback a site has collected, with the status of each entry
-- `SetPacletPageFeedbackStatus` record where a feedback entry stands
+- `PublishPacletPage` build and publish a paclet resource and its documentation site
+- `DeployPacletResource` prepare, verify and deploy a paclet archive
+- `SubmitPacletResource` submit a paclet resource to the Paclet Repository
+- `DeployPacletPage` publish a documentation site from a catalog
+- `CheckPacletPage` check a deployed site as a public reader
+- `SetPacletPagePermissions` change the permissions of a cloud resource tree
+- `UnpublishPacletPage` inventory or remove a documentation site and its deployments
 
-### Maintenance
-- `SetPacletPagePermissions` set permissions on a cloud directory tree, directory by directory
-- `CheckPacletPage` check that a site, its pages and its feedback form are reachable
+### Collect feedback
+
+- `DeployPacletPageFeedback` publish the form and team views
+- `SubmitPacletPageFeedback` send feedback about a documentation page
+- `PacletPageFeedback` read the site's feedback entries
+- `SetPacletPageFeedbackStatus` record an entry's status
+
+### Diagnose cache reuse
+
+- `PacletDefinitionScan` inspect symbol fingerprints and definition dependencies
+- `PacletPageDependencies` inspect the inputs to a page's definition-based cache key
 
 ### [Paclet Dependency Management](paclet:WolframInstitute/PacletPage/guide/PacletDependencyManagement)
 
-- `PacletDependencyInformation` read the required and optional libraries declared by a paclet
-- `PacletDependencyDialog` manage them in a desktop notebook
+- `PacletDependencyInformation` inspect a paclet's declared libraries
+- `PacletDependencyDialog` manage them from a notebook

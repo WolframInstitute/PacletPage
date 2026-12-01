@@ -1,8 +1,7 @@
 #!/usr/bin/env wolframscript
 (* Releases PacletPage with PublishPacletPage, in one kernel and so one cloud account: builds the
-   documentation (whose tutorial publishes the site), deploys the paclet resource, which other
-   paclets' builds install PacletPage from, publishes the site around it with the authoring
-   notebooks as its sources, and checks it. A release built from a commit alone is tagged
+   documentation, deploys the paclet resource, publishes the site with authoring notebooks,
+   and checks it. A release built from a commit alone is tagged
    v<version> on it, and the tag pushed.
 
        wl -f release.wls             (or --dry-run: the build and the resource, not deployed)

@@ -12,7 +12,9 @@ RelatedTutorials: [DependencyManagement]
 
 ## Usage
 
-<code>[UpdatePacletDependencies]()[*owner*, *names*]</code> updates the selected installed dependencies to compatible releases or to their declared Git commits.
+<code>[UpdatePacletDependencies]()[*owner*]</code> updates the installed dependencies declared by *owner*.
+
+<code>[UpdatePacletDependencies]()[*owner*, *names*]</code> updates the selected installed dependencies.
 
 ## Details & Options
 
@@ -25,18 +27,39 @@ RelatedTutorials: [DependencyManagement]
 - A missing library gives `"DependencyNotInstalled"`. Use [InstallPacletDependencies]() for the first installation.
 - An interrupted cloud download leaves the previous version available. The next call can retry the operation.
 
+| | | |
+|---|---|---|
+| `"CheckReadiness"` | `True` | Run the consumer's readiness checks |
+| `"Pinned"` | `False` | Apply each dependency's build-time pin |
+| `"TargetDirectory"` | `Automatic` | Directory to receive the installs. `Automatic` uses the user paclet repository |
+
 ## Basic Examples
 
-After installing the consumer from the Dependency Management tutorial, apply an available update to its optional library.
+Declare a private optional library that has no local installation:
 
 ```wl
-#| eval: false
-UpdatePacletDependencies["Demo/Consumer", "WolframInstitute/TypeTheory"]
+consumer = PacletObject[<|
+    "Name" -> "Demo/Consumer",
+    "Version" -> "1.0",
+    "Dependencies" -> {<|"Name" -> "Demo/OptionalTools", "Optional" -> True|>}
+|>]
 ```
 
-Check which version the kernel sees.
+Check the update result for a dependency whose initial installation is still required:
+
+```wl
+UpdatePacletDependencies[consumer]
+```
+
+---
+
+Update a selected library in a consumer's build dependency directory:
 
 ```wl
 #| eval: false
-PacletDependencyInformation["Demo/Consumer", "WolframInstitute/TypeTheory"]
+UpdatePacletDependencies[
+    File["MyPaclet"], "Publisher/Library",
+    "TargetDirectory" -> "MyPaclet/build/dependencies",
+    "Pinned" -> True
+]
 ```

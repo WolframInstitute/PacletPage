@@ -12,7 +12,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Usage
 
-`DeployPacletPage[catalog, name]` publishes the site for `catalog` under `name` in the connected cloud account, with its feedback form, and gives the URLs of what it published.
+<code>[DeployPacletPage]()[*catalog*, *name*]</code> publishes the documentation site *name* in the connected Wolfram Cloud account and returns its URLs.
 
 ## Details & Options
 
@@ -20,9 +20,8 @@ RelatedTutorials: [PublishingADocumentationSite]
 - The site lives in the account as sibling objects: `name`, the site; `name <> "Page"`, the page its frame shows; `name <> "Feedback"`, the feedback form and the team's pages; and, with `"Source"`, `name <> "Source"`, the authoring notebooks.
 - Both pages are published as UTF-8 HTML, the frame's page first, so the site never frames a page that is not there yet.
 - With `"Source" -> dir`, the authoring notebooks under `dir`, and its `ResourceDefinition.nb`, are published beside the site, and each page gets a toggle between the built page and its source. Only notebooks that changed since the last publish are uploaded, fifty at a time, with the record of what was uploaded written after each fifty, so a publish that stops uploads again only what it had not; notebooks that were removed are deleted. Cleanup only deletes objects strictly beneath the source directory.
-- The following options can be given:
 
-| Option | Default | Description |
+| | | |
 |---|---|---|
 | `"Feedback"` | `True` | whether to publish the feedback form and the team's pages |
 | `"FeedbackOptions"` | `{}` | options for `DeployPacletPageFeedback` |
@@ -38,49 +37,41 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Basic Examples
 
-The catalog of PacletPage's own published documentation:
+Read the catalog of Accessible Colors from the Paclet Repository:
 
 ```wl
-catalog = PacletPageCatalog["https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage", "Documentation" -> PacletObject["WolframInstitute/PacletPage"]];
+catalog = PacletPageCatalog["Wolfram/AccessibleColors"]
 ```
 
-Publish its site in the connected account, with the authoring notebooks as the pages' sources, a feedback form whose entries the accounts of two email domains may read, its version under its name, and a footer:
+Preview the names of the files that the deployed site will serve:
 
 ```wl
-site = DeployPacletPage[catalog, "PacletPage",
-    "Source" -> PacletObject["WolframInstitute/PacletPage"]["Location"],
-    "FeedbackOptions" -> {"Domains" -> {"wolframinstitute.org", "wolfram.com"}},
-    "VersionLabel" -> True, "Footer" -> True]
+Keys[PacletPageFiles[catalog]]
 ```
 
-The site:
+Publish those files as a site in the connected publishing account:
 
 ```wl
-Hyperlink[site["Site"]]
+#| eval: false
+DeployPacletPage[catalog, "AccessibleColorsDocs",
+    "Feedback" -> False,
+    "VersionLabel" -> True
+]
 ```
 
-The authoring notebooks it published, and how many changed since the last time:
+---
+
+Read the catalog of Accessible Colors from the Paclet Repository:
 
 ```wl
-site["Source"]
+catalog = PacletPageCatalog["Wolfram/AccessibleColors"]
 ```
 
-The feedback form and the team's pages:
+Publish a team feedback form alongside the site:
 
 ```wl
-site["Feedback"]
-```
-
-## Possible Issues
-
-The catalog of PacletPage's own published documentation:
-
-```wl
-catalog = PacletPageCatalog["https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage"];
-```
-
-A site is published only from the account `"Account"` names; any other connected account is refused, and nothing is published:
-
-```wl
-DeployPacletPage[catalog, "PacletPage", "Account" -> "someone@example.org"]
+#| eval: false
+DeployPacletPage[catalog, "AccessibleColorsDocs",
+    "FeedbackOptions" -> {"Readers" -> {"docs@example.org"}}
+]
 ```

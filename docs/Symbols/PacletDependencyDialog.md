@@ -12,11 +12,9 @@ RelatedTutorials: [DependencyManagement, UsingTheDependencyDialog]
 
 ## Usage
 
-<code>[PacletDependencyDialog]()[*owner*]</code> opens the desktop notebook dialog for the dependencies of *owner*, required and optional.
+<code>[PacletDependencyDialog]()[*owner*]</code> opens a desktop notebook dialog for the dependencies of *owner*.
 
-<code>[PacletDependencyDialog]()[*owner*, *opts*]</code> customizes the dialog for the consumer.
-
-<code>[PacletDependencyDialog]()[*owner*, "Notify"]</code> issues a desktop setup message when optional dependencies are missing and the user has not dismissed setup for this paclet.
+<code>[PacletDependencyDialog]()[*owner*, "Notify"]</code> offers to open the setup dialog when a declared optional dependency is missing and the reminder is enabled.
 
 ## Details & Options
 
@@ -33,11 +31,55 @@ RelatedTutorials: [DependencyManagement, UsingTheDependencyDialog]
 - An operation keeps the dialog open. A transfer shows progress and offers cancellation. Opening setup again selects the existing dialog for that consumer.
 - The `"Notify"` form is suitable for a consumer’s optional desktop startup hook. Dismissing setup records a local preference for that consumer. Scripts may use the other dependency functions directly.
 
+| | | |
+|---|---|---|
+| `"Title"` | `Automatic` | Heading shown in the dialog and window title |
+| `"Description"` | `Automatic` | Introductory text. Use `""` to omit it |
+
 ## Basic Examples
 
-Open the dependency dialog for the consumer from the Dependency Management tutorial in a desktop notebook.
+Declare a dependency on the system-supplied PacletTools paclet:
+
+```wl
+consumer = PacletObject[<|
+    "Name" -> "Demo/Consumer",
+    "Version" -> "1.0",
+    "Dependencies" -> {"PacletTools"}
+|>]
+```
+
+Open the dialog in a desktop notebook and inspect the PacletTools row:
 
 ```wl
 #| eval: false
-PacletDependencyDialog["Demo/Consumer"]
+PacletDependencyDialog[consumer]
+```
+
+---
+
+Declare a private optional library that has no local installation:
+
+```wl
+consumer = PacletObject[<|
+    "Name" -> "Demo/Consumer",
+    "Version" -> "1.0",
+    "Dependencies" -> {<|"Name" -> "Demo/OptionalTools", "Optional" -> True|>}
+|>]
+```
+
+Open the optional-library dialog with a heading and description for the consumer:
+
+```wl
+#| eval: false
+PacletDependencyDialog[consumer,
+    "Title" -> "Optional tools",
+    "Description" -> "Install these tools to enable the consumer's export commands."
+]
+```
+
+Offer the setup dialog at desktop startup when the optional dependency is absent:
+
+```wl
+#| eval: false
+PacletDependencyDialog[consumer, "Notify"]
 ```

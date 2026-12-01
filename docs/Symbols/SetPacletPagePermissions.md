@@ -12,7 +12,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Usage
 
-`SetPacletPagePermissions[dir, permissions]` sets `permissions` on the cloud directory `dir` and on every directory beneath it.
+<code>[SetPacletPagePermissions]()[*dir*, *permissions*]</code> sets permissions on the cloud directory *dir* and its subdirectories.
 
 ## Details & Options
 
@@ -20,26 +20,29 @@ RelatedTutorials: [PublishingADocumentationSite]
 - The directories are found by listing each directory's subdirectories, one request per directory, never by probing each object, so a tree of thousands of pages is enumerated in seconds.
 - The permissions are set on every directory found, in parallel when the caller has launched parallel kernels; none is skipped.
 - The result says how many directories and objects were set and which failed.
-- The following option can be given:
 
-| Option | Default | Description |
+| | | |
 |---|---|---|
 | `"Objects"` | `"Directories"` | `All` to set the permissions on every object in the tree too |
 
 ## Basic Examples
 
-Make the directories of PacletPage's deployed resource, in the connected account, public:
+Give the public read access to directories of your published documentation:
 
 ```wl
-SetPacletPagePermissions["DeployedResources/Paclet/WolframInstitute/PacletPage", "Public"]
+#| eval: false
+SetPacletPagePermissions[
+    "DeployedResources/Paclet/Publisher/MyPaclet/Documentation", "Public"
+]
 ```
 
-## Options
+---
 
-### Objects
-
-Set the permissions on every page and notebook of the tree too:
+Apply the same permissions to the pages and notebooks inside those directories:
 
 ```wl
-SetPacletPagePermissions["DeployedResources/Paclet/WolframInstitute/PacletPage", "Public", "Objects" -> All]
+#| eval: false
+SetPacletPagePermissions[
+    "DeployedResources/Paclet/Publisher/MyPaclet/Documentation", "Public", "Objects" -> All
+]
 ```

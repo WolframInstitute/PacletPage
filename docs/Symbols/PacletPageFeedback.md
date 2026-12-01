@@ -12,7 +12,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Usage
 
-`PacletPageFeedback[name]` gives the feedback the site `name` has collected, newest first, with the status of each entry.
+<code>[PacletPageFeedback]()[*name*]</code> returns a [Dataset]() of feedback for site *name*, with the most recent entries first.
 
 ## Details & Options
 
@@ -23,23 +23,25 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 ## Basic Examples
 
-A reader's feedback, sent the way the site's Feedback panel sends it:
+Read the current site's feedback as its publishing account:
 
 ```wl
-URLRead[HTTPRequest["https://www.wolframcloud.com/obj/wolframinstitute/PacletPageFeedback/Form", <|"Method" -> "POST", "Body" -> {
-    "Feedback" -> "An example entry sent by the PacletPageFeedback page.",
-    "Page" -> "ref/PacletPageFeedback", "Title" -> "PacletPageFeedback", "View" -> "built page"
-}|>]]
+#| eval: false
+feedback = PacletPageFeedback["MyDocs"]
 ```
 
-The feedback the site has collected. It holds what readers wrote and their addresses, so this page shows only the example entries:
+Select the open entries and display the report, page and submission date:
 
 ```wl
-PacletPageFeedback["PacletPage"][Select[StringStartsQ[#Feedback, "An example entry"] &]]
+#| eval: false
+feedback[Select[#Status === "open" &], {"Feedback", "Page", "Submitted"}]
 ```
 
-How many of them stand where:
+---
+
+Count feedback entries by status:
 
 ```wl
-PacletPageFeedback["PacletPage"][Select[StringStartsQ[#Feedback, "An example entry"] &]][Counts, "Status"]
+#| eval: false
+PacletPageFeedback["MyDocs"][Counts, "Status"]
 ```

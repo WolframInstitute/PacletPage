@@ -12,11 +12,11 @@ RelatedTutorials: [CachingADocumentationBuild]
 
 ## Usage
 
-`PacletDefinitionScan[dir]` loads the paclet in *dir* and its dependencies in a fresh kernel and gives what the documentation cache is keyed by: each symbol's fingerprint, the digest of everything it uses, and the graph of the uses.
+<code>[PacletDefinitionScan]()[*dir*]</code> loads the paclet in *dir* in a separate kernel and returns its definition fingerprints and dependency graph.
 
 ## Details & Options
 
-- The scan is the one `BuildPacletDocumentation` makes before it converts a page. It is kept in the cache directory, and read from there while the paclet's and its dependencies' files are the same.
+- The scan loads the paclet and its declared dependencies and fingerprints the definitions it finds. <code>[BuildPacletDocumentation]()</code> uses these fingerprints when choosing which notebooks to reuse. The cache keeps a scan while its source files and dependency inputs match.
 - The result is an association:
 
 | Key | Value |
@@ -32,10 +32,9 @@ RelatedTutorials: [CachingADocumentationBuild]
 | `"Unloaded"` | the contexts of the dependencies that did not load |
 | `"Outranked"` | the dependencies that an installed newer version outranks |
 
-- A symbol uses the symbols of its code. It also uses a name in a string of its code: a full name, or a bare name of a symbol of the same paclet or of a context that the code, or code it calls, holds as a string.
-- The following options can be given:
+- A graph edge points from a definition to a symbol it uses. The scan also recognizes symbol names stored in strings when it can resolve their context. A cone includes the source symbol and all symbols it reaches along these edges.
 
-| Option | Default | Description |
+| | | |
 |---|---|---|
 | `"Dependencies"` | `Automatic` | the paclets scanned with the paclet, as directories or names; by default the ones its `PacletInfo.wl` declares, and theirs |
 | `"CacheDirectory"` | `Automatic` | where the scan is kept, by default `build/cache` |
@@ -44,7 +43,7 @@ RelatedTutorials: [CachingADocumentationBuild]
 
 ## Basic Examples
 
-A copy of the example paclet that comes with PacletPage:
+Copy the bundled Greetings example paclet:
 
 ```wl
 dir = CopyDirectory[PacletObject["WolframInstitute/PacletPage"]["AssetLocation", "Example"], FileNameJoin[{$TemporaryDirectory, CreateUUID["Greetings-"]}]];
@@ -56,17 +55,19 @@ Scan its definitions:
 scan = PacletDefinitionScan[dir]
 ```
 
-The fingerprint of each symbol that has a definition:
+Read each defined symbol's fingerprint:
 
 ```wl
 scan["Symbols"]
 ```
 
-The graph of what uses what:
+Display the graph of definition dependencies:
 
 ```wl
 scan["Graph"]
 ```
+
+Remove the temporary copy:
 
 ```wl
 DeleteDirectory[dir, DeleteContents -> True]
