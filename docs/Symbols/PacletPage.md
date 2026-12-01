@@ -28,7 +28,7 @@ RelatedGuides: [PacletPage]
 | Option | Default | Description |
 |---|---|---|
 | `"Filter"` | `""` | initial filter text matching titles, names, or keywords; `False` or `None` omits the filter box |
-| `"StripTitleNumbers"` | `True` | whether leading numbering on a tutorial's or guide's title is left out of its entry |
+| `"StripTitleNumbers"` | `True` | whether to omit leading ordering numbers from tutorial and guide titles in navigation and in built notebook headings |
 | `"SymbolsRail"` | `True` | whether symbols appear in the right rail; with `False`, symbols are listed in the left rail |
 | `"SymbolIndex"` | `Automatic` | show an A–Z switch for rails with more than 24 symbols. `True` starts with the index open and `False` omits it |
 | `"DarkMode"` | `Automatic` | allow the shared theme switch. `False` omits the switch. The host supplies the document theme |

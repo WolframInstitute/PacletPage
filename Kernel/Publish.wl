@@ -1757,6 +1757,19 @@ replaceDocumentation[dir_String, root_CloudObject, permissions_] := Module[
     (* the files to write are never found from a listing that failed *)
     If[ existing === $Failed,
         Throw[cloudWriteFailureObject["the listing of the deployed documentation, " <> First[target] <> ", failed", "CloudObjects"], "cloudwrite"]];
+    (* The resource deploy has already made its temporary display notebooks and renamed them
+       under guide/ and tutorial/. Hash the titles the cloud will actually show. *)
+    If[ TrueQ[Lookup[Replace[$publishedShellOptions, Except[_Association] -> <||>], "StripTitleNumbers", True]],
+        Scan[
+            Function[path, With[{kind = First[FileNameSplit[path]]},
+                If[ MemberQ[{"guide", "tutorial"}, kind] && FileExtension[path] === "nb",
+                    If[ ! stripNotebookTitleFile[FileNameJoin[{dir, path}], kind],
+                        Throw[cloudWriteFailureObject["Could not prepare the heading in " <> path, "Write"], "cloudwrite"]]
+                ]
+            ]],
+            relatives
+        ]
+    ];
     record = If[rewriteQ["Documentation"], <||>, readDeployRecord[root, "Documentation"]];
     keys = AssociationMap[contentKey[FileNameJoin[{dir, #}]] &, relatives];
     changed = changedFiles[keys, existing, record];
@@ -1798,6 +1811,22 @@ changedFiles[keys_Association, existing_Association, record_Association] :=
 (* a notebook file's expressions, parsed but not evaluated, without the Null that Wolfram 15 gives
    for each comment or blank line before or between them and other kernels do not *)
 heldNotebook[file_String] := Replace[ToExpression[ReadString[file], InputForm, HoldComplete], held_HoldComplete :> DeleteCases[held, Null]];
+
+stripNotebookTitleFile[file_String, kind_String] := Module[{original = heldNotebook[file], shown, stream},
+    shown = shownNotebookTitle[original, kind];
+    If[shown === original, Return[True, Module]];
+    stream = OpenWrite[file, CharacterEncoding -> "UTF-8"];
+    If[! MatchQ[stream, _OutputStream], Return[False, Module]];
+    Check[
+        WithCleanup[
+            WriteString[stream, "(* Content-type: application/vnd.wolfram.mathematica *)\n\n(* Wolfram Notebook File *)\n\n"];
+            Replace[shown, HoldComplete[nb_Notebook] :> Write[stream, Unevaluated[nb]]];
+            True,
+            Close[stream]
+        ],
+        False
+    ]
+];
 
 (* A file's content, for telling whether it changed. A notebook's is its expression, parsed but not
    evaluated, without what every build or deploy makes afresh: the random ids of its cells, and of

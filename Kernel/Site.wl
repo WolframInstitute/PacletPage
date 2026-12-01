@@ -94,6 +94,22 @@ strippedTitle[title_String] := StringReplace[title, $titleNumbering -> "", 1];
 shownPage[page_Association] /; MemberQ[{"tutorial", "guide"}, page["Kind"]] && StringQ[page["Title"]] := Append[page, "Title" -> strippedTitle[page["Title"]]];
 shownPage[page_] := page;
 
+(* The notebook shown by the site uses the same title as the rail. The original notebook
+   and catalog keep the numbered title that determines the order. *)
+shownNotebookTitle[nb_, kind : ("guide" | "tutorial")] := Module[{style, pos, title},
+    style = If[kind === "guide", "GuideTitle", "Title" | "TechNoteTitle"];
+    pos = FirstPosition[nb, Cell[_, style, ___], None, Infinity, Heads -> False];
+    If[pos === None, Return[nb, Module]];
+    pos = Append[pos, 1];
+    title = Extract[nb, pos, HoldComplete];
+    Replace[title, {
+        HoldComplete[text_String] :> ReplacePart[nb, pos -> strippedTitle[text]],
+        HoldComplete[TextData[text_String]] :> ReplacePart[nb, pos -> TextData[strippedTitle[text]]],
+        _ :> nb
+    }]
+];
+shownNotebookTitle[nb_, _] := nb;
+
 (* a page as the rail lists it: an Overview is labelled Overview, since the Overview template titles
    it after the paclet, as its root guide is, unless its title says Overview already *)
 railPage[page_Association] := If[ overviewQ[page] && ! StringContainsQ[page["Title"], "Overview", IgnoreCase -> True],
