@@ -4030,11 +4030,10 @@ VerificationTest[
     With[{archive = archiveURL["https://c.example/obj/u/Paclets", "Pub/Sym", None]},
         Internal`InheritedBlock[{PacletResource`Private`fancyPacletSymbolBoxes},
             installSymbolBoxes["Pub/Sym", installForm["Pub/Sym", None, archive, "https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"]];
-            With[{copied = Cases[
-                {PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete["https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"], "Pub/Sym", "PubSym`f"]},
-                InterpretationBox[_, interpretation_, ___] :> HoldComplete[interpretation]
+            With[{copied = MakeExpression[
+                PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete["https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"], "Pub/Sym", "PubSym`f"], StandardForm
             ]},
-                {MatchQ[copied, {HoldComplete[PacletSymbol[_Module, "PubSym`f"]]}],
+                {MatchQ[copied, HoldComplete[PacletSymbol[_Module, "PubSym`f"]]],
                  Cases[copied, HoldPattern[URLDownload[url_String, _]] :> url, Infinity],
                  FreeQ[copied, PacletUninstall]}
             ]
@@ -4042,6 +4041,27 @@ VerificationTest[
     ],
     {True, {"https://c.example/obj/u/Paclets/Pub__Sym.paclet"}, True},
     TestID -> "Publish: a copied symbol resolves the unversioned archive at evaluation time"
+]
+
+VerificationTest[
+    Needs["PacletResource`"];
+    Module[{checks = 0, boxes, input, copied, parsed},
+        boxes = iconizedPacletSymbolBoxes[HoldComplete[(checks++; "JLink")], "JLink", "JLink`InstallJava"];
+        {input, copied} = Replace[boxes, TemplateBox[args_List, "PacletPageSymbol", ___,
+            InterpretationFunction -> interpret_, CopyFunction -> copy_] :> {interpret @@ args, copy @@ args}];
+        parsed = MakeExpression[input, StandardForm];
+        {
+            MemberQ[input, TemplateBox[_, "IconizedObject", ___], Infinity],
+            MemberQ[boxes[[1, 1, 1]], TemplateBox[_, "IconizedObject", ___], Infinity],
+            FreeQ[copied, TemplateBox[_, "IconizedObject", ___]],
+            SameQ[parsed, MakeExpression[copied, StandardForm], MakeExpression[boxes, StandardForm]],
+            checks,
+            ReleaseHold[parsed] === Symbol["JLink`InstallJava"],
+            checks
+        }
+    ],
+    {True, True, True, True, 0, True, 1},
+    TestID -> "Publish: the copied check is iconized and runs only when the copied code is evaluated"
 ]
 
 VerificationTest[

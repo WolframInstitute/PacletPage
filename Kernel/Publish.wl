@@ -2363,7 +2363,8 @@ staleDocumentation[relatives_List, written_List] := Select[relatives,
    paclet name and never finding it, so every fresh session downloads the resource again. These
    paste a form that checks the latest published version at evaluation time, from the latest
    archive or the resource. It installs when the local copy is missing or older. The form names
-   no version, so a page is the same from one release to the next.
+   no version, so a page is the same from one release to the next. The latest-version check is
+   an icon in the tooltip and in the notebook copy.
    With "VersionPinned" -> True the form names the version the code was copied from: where that
    version alone is installed the paclet is found by name, and otherwise every installed version
    is uninstalled and that one installed, from its published archive of that version or else from
@@ -2402,11 +2403,37 @@ installForm[name_String, version_String, None, resource_String] := With[{n = nam
     HoldComplete[If[Through[PacletFind[n]["Version"]] === {v}, n, PacletUninstall[n]; PacletInstall[ResourceObject[r]]]]];
 installForm[_, _, _, _] := None;
 
-symbolBoxRules[name_String, form_HoldComplete] := {
-    HoldPattern[PacletResource`Private`fancyPacletSymbolBoxes[
-        HoldComplete[url_String /; StringStartsQ[url, "https://wolfr.am/"] || StringContainsQ[url, "DeployedResources/Paclet/" <> name]], paclet_, symbol_]] :>
-        PacletResource`Private`fancyPacletSymbolBoxes[form, paclet, symbol]
-};
+iconizedPacletSymbolBoxes[HoldComplete[check_], paclet_, symbol_] := With[
+    {icon = Iconize[Unevaluated[check], "Check latest version"]},
+    With[
+        {
+            chip = PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete[icon], paclet, symbol],
+            code = MakeBoxes[PacletSymbol[icon, symbol], StandardForm],
+            plain = MakeBoxes[PacletSymbol[check, symbol], StandardForm]
+        },
+        (* The stock chip retains the expanded interpretation for clients that copy it as text. *)
+        TemplateBox[
+            {
+                Replace[chip, InterpretationBox[frame_, _, opts___] :> InterpretationBox[frame, PacletSymbol[check, symbol], opts]],
+                code,
+                plain
+            },
+            "PacletPageSymbol",
+            DisplayFunction -> (#1 &),
+            InterpretationFunction -> (#2 &),
+            CopyFunction -> (#3 &)
+        ]
+    ]
+];
+
+symbolBoxRules[name_String, form_HoldComplete] := With[
+    {boxes = If[MatchQ[form, HoldComplete[_Module | _With]], iconizedPacletSymbolBoxes, PacletResource`Private`fancyPacletSymbolBoxes]},
+    {
+        HoldPattern[PacletResource`Private`fancyPacletSymbolBoxes[
+            HoldComplete[url_String /; StringStartsQ[url, "https://wolfr.am/"] || StringContainsQ[url, "DeployedResources/Paclet/" <> name]], paclet_, symbol_]] :>
+            boxes[form, paclet, symbol]
+    }
+];
 symbolBoxRules[_, _] := {};
 
 (* The symbols the resource page's examples link: the deploy looks the paclet up by name again, which
@@ -3852,7 +3879,8 @@ transformContext[symbolRules_List, pinned_List] := {
     $VersionNumber,
     Replace[PacletFind["PacletResource"], {{paclet_, ___} :> paclet["Version"], _ -> None}],
     transformCode[],
-    symbolRules, pinned
+    symbolRules, pinned,
+    If[FreeQ[symbolRules, iconizedPacletSymbolBoxes], Nothing, digest[DownValues[iconizedPacletSymbolBoxes]]]
 };
 
 (* a digest of the definitions the transform of a page runs, and of those its key is made by *)
