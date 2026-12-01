@@ -348,6 +348,55 @@ test('View source keeps the published site shell and switches notebooks in its f
   } finally { await browser.close(); }
 });
 
+test('A long title and the mobile drawers fit the published site viewport', async () => {
+  const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
+  try {
+    const files = fixtures.configured.site;
+    const html = files['index.html'].replace(/(<span class="pp-name">)[^<]*/, '$1Wolfram Quantum Computation Framework');
+    const context = await browser.newContext({ viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
+    await context.route('**/*', route => {
+      const { hostname, pathname } = new URL(route.request().url());
+      if (hostname !== 'shell.test') return route.abort();
+      const body = pathname === '/site' ? html : pathname === '/page.html' ? files['page.html'] : '<div class="notebook-html">Notebook</div>';
+      return route.fulfill({ contentType: 'text/html', body });
+    });
+    const tab = await context.newPage();
+    await tab.goto('https://shell.test/site#ref/Alpha');
+    await tab.locator('.pp-content > .pp-pagetools').waitFor();
+    await tab.locator('.pp-brand').getByText('Wolfram Quantum Computation Framework').waitFor();
+    const box = selector => tab.locator(selector).boundingBox();
+    for (const width of [320, 390, 561]) {
+      await tab.setViewportSize({ width, height: 780 });
+      assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth), width);
+      for (const selector of ['.pp-brand', '.pp-actions', '.pp-filter', '[data-pp-drawer="left"]', '[data-pp-drawer="right"]', '#frame']) {
+        const bounds = await box(selector);
+        assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width + 1, selector + ' fits');
+      }
+      if (width <= 560) {
+        const filter = await box('.pp-filter'), tools = await box('.pp-pagetools'), frame = await box('#frame');
+        assert.ok(filter.width >= 100, 'the filter has room for a query');
+        assert.ok(frame.y >= tools.y + tools.height - 1, 'page tools stay above the frame');
+      }
+      // Desktop column settings can still be present after resizing to mobile.
+      await tab.evaluate(() => {
+        document.querySelector('.pp-shell').classList.add('pp-hide-left', 'pp-hide-right');
+        document.querySelectorAll('.pp-side, .pp-side-right').forEach(rail => { rail.style.width = '500px'; });
+      });
+      for (const [side, selector] of [['left', '.pp-side'], ['right', '.pp-side-right']]) {
+        const toggle = tab.locator('[data-pp-drawer="' + side + '"]');
+        await toggle.tap();
+        const drawer = await box(selector), header = await box('.pp-hdr');
+        assert.ok(drawer && drawer.width <= width * 0.82 + 1, side + ' drawer width');
+        assert.ok(drawer.y >= header.y + header.height - 1, side + ' drawer below the header');
+        assert.ok(side === 'left' ? drawer.x < 1 : Math.abs(drawer.x + drawer.width - width) < 1, side + ' drawer at the viewport edge');
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+        await toggle.tap();
+        assert.equal(await tab.locator(selector).isVisible(), false);
+      }
+    }
+  } finally { await browser.close(); }
+});
+
 test('Auto clears the published site theme override and follows system changes in the shell and frame', async () => {
   const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' });
   try {

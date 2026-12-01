@@ -170,6 +170,7 @@ $stockChromeCSS = StringJoin[
     ".shingle-content,main.shingle-content{margin-left:0!important;max-width:none!important;width:auto!important}",
     (* the embed page caps its column at 830px; in a frame that cap only wastes width *)
     ".wrap{max-width:none!important;padding:0 24px!important;margin:0!important}",
+    "@media(max-width:560px){main.shingle-content .page-title h1{font-size:clamp(1.5rem,8vw,2.5rem);overflow-wrap:anywhere}}",
     (* a caption carrying each input's code for a screen reader, a class no shipped stylesheet defines *)
     ".screen-reader-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;",
     "overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}",
