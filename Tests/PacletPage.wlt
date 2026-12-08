@@ -4121,6 +4121,38 @@ VerificationTest[
     TestID -> "Publish: the copied check is iconized and runs only when the copied code is evaluated"
 ]
 
+(* each parallel kernel's transform here boxes one symbol of the paclet, as a page with that symbol in an input cell has it boxed *)
+VerificationTest[
+    Needs["PacletResource`"];
+    Module[{kernels = LaunchKernels[1], files = Table["/pages/P" <> ToString[i] <> ".nb", {i, 24}], form, results},
+        form = installForm["Pub/Sym", None, archiveURL["https://c.example/obj/u/Paclets", "Pub/Sym", None], None];
+        WithCleanup[
+            ParallelEvaluate[
+                Needs["PacletResource`"];
+                Unprotect[PacletResource`Notebooks`ProcessNotebookForEmbedding];
+                DownValues[PacletResource`Notebooks`ProcessNotebookForEmbedding] = {
+                    HoldPattern[PacletResource`Notebooks`ProcessNotebookForEmbedding[_String, ___]] :> ToString[
+                        PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete["https://wolfr.am/Pub-Sym"], "Pub/Sym", "PubSym`f"], InputForm]
+                };
+                Null,
+                kernels,
+                DistributedContexts -> None
+            ];
+            results = Block[{$transform = newTransform["/no/cache", {}, symbolBoxRules["Pub/Sym", form], {}, kernels], $deployMonitor = False},
+                Values[transformFiles[files, Automatic, {}]]
+            ];
+            {
+                Length[results],
+                AllTrue[results, StringQ[#] && StringContainsQ[#, "\"PacletPageSymbol\""] && StringFreeQ[#, "iconizedPacletSymbolBoxes"] &],
+                First @ ParallelEvaluate[DownValues[iconizedPacletSymbolBoxes], kernels, DistributedContexts -> None]
+            },
+            CloseKernels[kernels]
+        ]
+    ],
+    {24, True, {}},
+    TestID -> "Transform: a parallel kernel boxes a copied symbol's latest-version check as this kernel does, and keeps no definition after"
+]
+
 VerificationTest[
     {installForm["Pub/Sym", "1.2.3", None, "https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"], installForm["Pub/Sym", "1.2.3", None, None],
         archiveURL[None, "Pub/Sym", "1.2.3"]},
