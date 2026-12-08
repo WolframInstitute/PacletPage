@@ -2307,15 +2307,17 @@ pacletLinks[_, _, _] := {};
 (* The transforms: over the parallel kernels, in blocks, each kernel with the symbols' rules from
    the first page to the last, so that the boxes the stock transform keeps for each symbol, the
    same for every page, are made once a kernel rather than once a page; then the stock rules
-   again. The pages that failed there, here. *)
+   again. The pages that failed there, here. A parallel kernel loads PacletResource alone, so the
+   boxes the symbols' rules make of a latest-version check are defined there from this kernel's. *)
 transformFiles[{}, _, _] := <||>;
 transformFiles[files_List, type_, options_List] := Module[{results = <||>, again},
     If[ Length[files] >= 24 && $transform["Kernels"] =!= {},
         With[{setup = <|"Type" -> type, "Options" -> options, "SymbolRules" -> $transform["SymbolRules"], "PinRules" -> $transform["PinRules"], "LinkRules" -> {orangeLinkRule[]},
-                "DependencyRule" -> dependencyLinkRule[Lookup[$transform, "DependencyLinks", <||>]]|>},
+                "DependencyRule" -> dependencyLinkRule[Lookup[$transform, "DependencyLinks", <||>]], "SymbolBoxes" -> DownValues[iconizedPacletSymbolBoxes]|>},
             ParallelEvaluate[
                 $transformSetup = setup;
                 Needs["PacletResource`"];
+                DownValues[iconizedPacletSymbolBoxes] = setup["SymbolBoxes"];
                 $transformStock = {
                     DownValues[PacletResource`Private`fancyPacletSymbolBoxes],
                     DownValues[PacletResource`Private`pacletDeclaredSymbols],
@@ -2357,7 +2359,7 @@ transformFiles[files_List, type_, options_List] := Module[{results = <||>, again
                     PacletResource`Notebooks`Private`$embeddedLinkRules = $transformStock[[3]];
                     DownValues[PacletResource`Notebooks`Private`makeEmbeddedPackageLink] = $transformStock[[4]]
                 ];
-                Clear[$transformSetup, $transformStock],
+                Clear[$transformSetup, $transformStock, iconizedPacletSymbolBoxes],
                 DistributedContexts -> None
             ]
         ]
@@ -2436,7 +2438,12 @@ iconizedPacletSymbolBoxes[HoldComplete[check_], paclet_, symbol_] := With[
     {icon = Iconize[Unevaluated[check], "Check latest version"]},
     With[
         {
-            chip = PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete[icon], paclet, symbol],
+            (* the stock keeps each chip as a definition for its id, and this id holds the check's
+               patterns: kept, it would be a pattern every later chip is matched against *)
+            chip = WithCleanup[
+                PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete[icon], paclet, symbol],
+                Quiet[PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete[icon], paclet, symbol] =.]
+            ],
             code = MakeBoxes[PacletSymbol[icon, symbol], StandardForm],
             plain = MakeBoxes[PacletSymbol[check, symbol], StandardForm]
         },
@@ -2455,12 +2462,14 @@ iconizedPacletSymbolBoxes[HoldComplete[check_], paclet_, symbol_] := With[
     ]
 ];
 
+(* The stock transform makes the boxes of every declared symbol for each page, so a symbol's boxes
+   are kept as a definition for its id, as the stock keeps its own, and made once a kernel *)
 symbolBoxRules[name_String, form_HoldComplete] := With[
     {boxes = If[MatchQ[form, HoldComplete[_Module | _With]], iconizedPacletSymbolBoxes, PacletResource`Private`fancyPacletSymbolBoxes]},
     {
         HoldPattern[PacletResource`Private`fancyPacletSymbolBoxes[
-            HoldComplete[url_String /; StringStartsQ[url, "https://wolfr.am/"] || StringContainsQ[url, "DeployedResources/Paclet/" <> name]], paclet_, symbol_]] :>
-            boxes[form, paclet, symbol]
+            id : HoldComplete[url_String /; StringStartsQ[url, "https://wolfr.am/"] || StringContainsQ[url, "DeployedResources/Paclet/" <> name]], paclet_, symbol_]] :>
+            (PacletResource`Private`fancyPacletSymbolBoxes[id, paclet, symbol] = boxes[form, paclet, symbol])
     }
 ];
 symbolBoxRules[_, _] := {};

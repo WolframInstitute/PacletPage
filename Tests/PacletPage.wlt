@@ -4121,6 +4121,58 @@ VerificationTest[
     TestID -> "Publish: the copied check is iconized and runs only when the copied code is evaluated"
 ]
 
+(* the stock transform asks for the boxes of every declared symbol on each page; a symbol asked for twice here *)
+VerificationTest[
+    Needs["PacletResource`"];
+    Module[{made = 0, before, boxes},
+        Internal`InheritedBlock[{PacletResource`Private`fancyPacletSymbolBoxes, iconizedPacletSymbolBoxes},
+            installSymbolBoxes["Pub/Sym", installForm["Pub/Sym", None, archiveURL["https://c.example/obj/u/Paclets", "Pub/Sym", None], None]];
+            DownValues[iconizedPacletSymbolBoxes] = Prepend[DownValues[iconizedPacletSymbolBoxes], HoldPattern[iconizedPacletSymbolBoxes[___]] :> Null /; (made++; False)];
+            before = Length[DownValues[PacletResource`Private`fancyPacletSymbolBoxes]];
+            boxes = Table[PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete["https://wolfr.am/Pub-Sym"], "Pub/Sym", "PubSym`f" <> ToString[i]], 2, {i, 3}];
+            {
+                AllTrue[Flatten[boxes], MatchQ[#, TemplateBox[_, "PacletPageSymbol", ___]] &],
+                made,
+                Length[DownValues[PacletResource`Private`fancyPacletSymbolBoxes]] - before
+            }
+        ]
+    ],
+    {True, 3, 3},
+    TestID -> "Publish: each copied symbol's iconized boxes are made once, and kept by the symbol's id alone"
+]
+
+(* each parallel kernel's transform here boxes one symbol of the paclet, as a page with that symbol in an input cell has it boxed *)
+VerificationTest[
+    Needs["PacletResource`"];
+    Module[{kernels = LaunchKernels[1], files = Table["/pages/P" <> ToString[i] <> ".nb", {i, 24}], form, results},
+        form = installForm["Pub/Sym", None, archiveURL["https://c.example/obj/u/Paclets", "Pub/Sym", None], None];
+        WithCleanup[
+            ParallelEvaluate[
+                Needs["PacletResource`"];
+                Unprotect[PacletResource`Notebooks`ProcessNotebookForEmbedding];
+                DownValues[PacletResource`Notebooks`ProcessNotebookForEmbedding] = {
+                    HoldPattern[PacletResource`Notebooks`ProcessNotebookForEmbedding[_String, ___]] :> ToString[
+                        PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete["https://wolfr.am/Pub-Sym"], "Pub/Sym", "PubSym`f"], InputForm]
+                };
+                Null,
+                kernels,
+                DistributedContexts -> None
+            ];
+            results = Block[{$transform = newTransform["/no/cache", {}, symbolBoxRules["Pub/Sym", form], {}, kernels], $deployMonitor = False},
+                Values[transformFiles[files, Automatic, {}]]
+            ];
+            {
+                Length[results],
+                AllTrue[results, StringQ[#] && StringContainsQ[#, "\"PacletPageSymbol\""] && StringFreeQ[#, "iconizedPacletSymbolBoxes"] &],
+                First @ ParallelEvaluate[DownValues[iconizedPacletSymbolBoxes], kernels, DistributedContexts -> None]
+            },
+            CloseKernels[kernels]
+        ]
+    ],
+    {24, True, {}},
+    TestID -> "Transform: a parallel kernel boxes a copied symbol's latest-version check as this kernel does, and keeps no definition after"
+]
+
 VerificationTest[
     {installForm["Pub/Sym", "1.2.3", None, "https://c.example/obj/u/DeployedResources/Paclet/Pub/Sym"], installForm["Pub/Sym", "1.2.3", None, None],
         archiveURL[None, "Pub/Sym", "1.2.3"]},
