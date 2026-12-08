@@ -2438,7 +2438,12 @@ iconizedPacletSymbolBoxes[HoldComplete[check_], paclet_, symbol_] := With[
     {icon = Iconize[Unevaluated[check], "Check latest version"]},
     With[
         {
-            chip = PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete[icon], paclet, symbol],
+            (* the stock keeps each chip as a definition for its id, and this id holds the check's
+               patterns: kept, it would be a pattern every later chip is matched against *)
+            chip = WithCleanup[
+                PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete[icon], paclet, symbol],
+                Quiet[PacletResource`Private`fancyPacletSymbolBoxes[HoldComplete[icon], paclet, symbol] =.]
+            ],
             code = MakeBoxes[PacletSymbol[icon, symbol], StandardForm],
             plain = MakeBoxes[PacletSymbol[check, symbol], StandardForm]
         },
@@ -2457,12 +2462,14 @@ iconizedPacletSymbolBoxes[HoldComplete[check_], paclet_, symbol_] := With[
     ]
 ];
 
+(* The stock transform makes the boxes of every declared symbol for each page, so a symbol's boxes
+   are kept as a definition for its id, as the stock keeps its own, and made once a kernel *)
 symbolBoxRules[name_String, form_HoldComplete] := With[
     {boxes = If[MatchQ[form, HoldComplete[_Module | _With]], iconizedPacletSymbolBoxes, PacletResource`Private`fancyPacletSymbolBoxes]},
     {
         HoldPattern[PacletResource`Private`fancyPacletSymbolBoxes[
-            HoldComplete[url_String /; StringStartsQ[url, "https://wolfr.am/"] || StringContainsQ[url, "DeployedResources/Paclet/" <> name]], paclet_, symbol_]] :>
-            boxes[form, paclet, symbol]
+            id : HoldComplete[url_String /; StringStartsQ[url, "https://wolfr.am/"] || StringContainsQ[url, "DeployedResources/Paclet/" <> name]], paclet_, symbol_]] :>
+            (PacletResource`Private`fancyPacletSymbolBoxes[id, paclet, symbol] = boxes[form, paclet, symbol])
     }
 ];
 symbolBoxRules[_, _] := {};
