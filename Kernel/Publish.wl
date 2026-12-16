@@ -2973,17 +2973,18 @@ tidyBuiltPages[builtRoot_String, sourceRoot_ : None] := Count[
     True];
 
 tidyBuiltPage[file_String, source_ : None] := With[{collapsed = collapsedCells[source]},
-    (collapsed =!= <||> || StringContainsQ[ReadString[file], "\"PageDelimiter\"" | "\"WorkflowDockedCell\"" | "\"SearchTextTranslated\"" | "PackageLink[" | "\"CloseThisSection\"" ]) && With[{notebook = Get[file]},
+    (collapsed =!= <||> || StringContainsQ[ReadString[file], "\"PageDelimiter\"" | "\"WorkflowDockedCell\"" | "\"SearchTextTranslated\"" | "PackageLink[" | "\"EntitySection\"" ]) && With[{notebook = Get[file]},
         With[{tidy = summaryFixed @ restoreCollapsed[openEntitySections @ DeleteCases[singleRuleBeforeExamples[notebook], $frontEndNoise, Infinity], collapsed]},
             tidy =!= notebook && StringQ[Export[file, tidy, "NB"]]]]
 ];
 
-(* DocumentationBuild closes an Entity page's Properties and Details sections, tagging each
-   "CloseThisSection", for the web page to show a thumbnail of the section in its place; it no
-   longer makes the thumbnails, and the cloud draws the section's opener as open, so the sections
-   looked empty until clicked. They open again, as the converted page has them. *)
+(* DocumentationBuild closes an Entity page's Properties and Details sections, for the web page to
+   show a thumbnail of the section in its place, and removes the "CloseThisSection" tag it closed
+   them by; it no longer makes the thumbnails, and the cloud draws the section's opener as open, so
+   the sections looked empty until clicked. Every Entity section opens again, as the converted page
+   has them: the build opens the others itself, and a converted page closes none. *)
 openEntitySections[notebook_] := Replace[notebook,
-    Cell[CellGroupData[{head : Cell[_, ___, "EntitySection", ___], rest___}, Closed], opts___] /; ! FreeQ[head, "CloseThisSection"] :>
+    Cell[CellGroupData[{head : Cell[_, ___, "EntitySection", ___], rest___}, Closed], opts___] :>
         Cell[CellGroupData[{head, rest}, Open], opts],
     {0, Infinity}];
 

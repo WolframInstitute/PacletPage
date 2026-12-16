@@ -3009,12 +3009,13 @@ VerificationTest[
 VerificationTest[
     Module[{dir = CreateDirectory[], file, section, states, tidied},
         file = FileNameJoin[{dir, "PhysicalTheory.nb"}];
-        section[title_, close_] := Cell[title, "EntitySection", If[close, CellTags -> "CloseThisSection", Sequence @@ {}]];
-        (* as DocumentationBuild leaves an Entity page: Properties and Details closed and tagged *)
+        section[title_] := Cell[title, "EntitySection"];
+        (* as DocumentationBuild leaves an Entity page: Properties and Details closed, the tag it
+           closed them by removed *)
         Export[file, Notebook[{
-            Cell[CellGroupData[{section["Sample Entities", False], Cell["a", "Notes"]}, Open]],
-            Cell[CellGroupData[{section["Properties", True], Cell[BoxData[GridBox[{{"p", "q"}}]], "2ColumnTableMod"]}, Closed]],
-            Cell[CellGroupData[{section["Details", True], Cell["b", "Notes"]}, Closed]],
+            Cell[CellGroupData[{section["Sample Entities"], Cell["a", "Notes"]}, Open]],
+            Cell[CellGroupData[{section["Properties"], Cell[BoxData[GridBox[{{"p", "q"}}]], "2ColumnTableMod"]}, Closed]],
+            Cell[CellGroupData[{section["Details"], Cell["b", "Notes"]}, Closed]],
             Cell[CellGroupData[{Cell["Section", "Section"], Cell["c", "Text"]}, Closed]]}], "NB"];
         tidied = {tidyBuiltPage[file], tidyBuiltPage[file]};
         states = Cases[Get[file], Cell[CellGroupData[{Cell[t_String, ___], ___}, state_], ___] :> t -> state, Infinity];
@@ -3023,6 +3024,42 @@ VerificationTest[
     ],
     {{True, False}, {"Sample Entities" -> Open, "Properties" -> Open, "Details" -> Open, "Section" -> Closed}},
     TestID -> "Archive: an Entity page's Properties and Details sections, which the build closes, open again"
+]
+
+VerificationTest[
+    (* a real build: the converter this release carries converts an Entity page, and PacletBuild's
+       documentation step, DocumentationBuild followed by the tidy, builds it in a fresh kernel *)
+    Module[{dir = CreateDirectory[], paclet, page, built, notebook, top, titleOf, result},
+        paclet = FileNameJoin[{dir, "EntityPage"}];
+        page = FileNameJoin[{paclet, "Documentation", "English", "ReferencePages", "Entities", "Thing.nb"}];
+        CreateDirectory[FileNameJoin[{paclet, "Kernel"}]];
+        CreateDirectory[DirectoryName[page]];
+        Export[FileNameJoin[{paclet, "PacletInfo.wl"}], "PacletObject[<|\"Name\" -> \"EntityPage\", \"Version\" -> \"0.0.1\", \"Extensions\" -> {{\"Kernel\", \"Root\" -> \"Kernel\", \"Context\" -> \"EntityPage`\"}, {\"Documentation\", \"Language\" -> \"English\"}}|>]", "Text"];
+        Export[FileNameJoin[{paclet, "Kernel", "EntityPage.wl"}], "BeginPackage[\"EntityPage`\"];\nEndPackage[];\n", "Text"];
+        Export[page, Block[{$ContextPath = $ContextPath}, converter[File[$pinnedConverter]][StringRiffle[{
+            "---", "Template: Entity", "Name: Thing", "Paclet: EntityPage", "Context: EntityPage`", "URI: EntityPage/ref/entity/Thing", "---", "",
+            "`\"Thing\"` entities are things.", "",
+            "## Sample Entities", "", "- `\"A\"`", "",
+            "## Properties", "", "| property | description |", "|---|---|", "| `\"Label\"` | a label |", "",
+            "## Details", "", "- a detail", "  - a nested detail", "",
+            "## Examples", "", "### Basic Examples", "", "```wl", "1 + 1", "```", ""}, "\n"], "Evaluate" -> False]], "NB"];
+        result = freshKernelBuild[paclet, FileNameJoin[{dir, "build"}]];
+        built = SelectFirst[FileNames["Thing.nb", FileNameJoin[{dir, "build"}], Infinity], StringContainsQ[#, "Entities"] &, None];
+        notebook = If[StringQ[built], Get[built], None];
+        DeleteDirectory[dir, DeleteContents -> True];
+        top = If[MatchQ[notebook, _Notebook], First[notebook], {}];
+        titleOf[Cell[CellGroupData[{Cell[c_, ___], ___}, _], ___]] := Last[Cases[{c}, _String, Infinity], None];
+        {
+            KeyExistsQ[result, "Archive"],
+            (* the abstract is the page's own, right under its title, not a note in a closed Details section *)
+            Replace[Position[top, Cell[_, "ObjectNameAlt" | "EntityAbstract", ___], {1}, Heads -> False], {{{i_}, {j_}} :> j === i + 1, _ -> False}] &&
+                MemberQ[Cases[top, Cell[c_, "EntityAbstract", ___] :> c, {1}], c_ /; ! FreeQ[c, " entities are things."]],
+            FreeQ[top, "NotesSection"],
+            Cases[top, g : Cell[CellGroupData[{Cell[_, "EntitySection", ___], ___}, state_], ___] :> titleOf[g] -> state, {1}]
+        }
+    ],
+    {True, True, True, {"Sample Entities" -> Open, "Properties" -> Open, "Details" -> Open}},
+    TestID -> "Archive: an Entity page built by DocumentationBuild has its abstract under its title and its sections open"
 ]
 
 VerificationTest[
