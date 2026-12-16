@@ -2973,10 +2973,19 @@ tidyBuiltPages[builtRoot_String, sourceRoot_ : None] := Count[
     True];
 
 tidyBuiltPage[file_String, source_ : None] := With[{collapsed = collapsedCells[source]},
-    (collapsed =!= <||> || StringContainsQ[ReadString[file], "\"PageDelimiter\"" | "\"WorkflowDockedCell\"" | "\"SearchTextTranslated\"" | "PackageLink["]) && With[{notebook = Get[file]},
-        With[{tidy = summaryFixed @ restoreCollapsed[DeleteCases[singleRuleBeforeExamples[notebook], $frontEndNoise, Infinity], collapsed]},
+    (collapsed =!= <||> || StringContainsQ[ReadString[file], "\"PageDelimiter\"" | "\"WorkflowDockedCell\"" | "\"SearchTextTranslated\"" | "PackageLink[" | "\"CloseThisSection\"" ]) && With[{notebook = Get[file]},
+        With[{tidy = summaryFixed @ restoreCollapsed[openEntitySections @ DeleteCases[singleRuleBeforeExamples[notebook], $frontEndNoise, Infinity], collapsed]},
             tidy =!= notebook && StringQ[Export[file, tidy, "NB"]]]]
 ];
+
+(* DocumentationBuild closes an Entity page's Properties and Details sections, tagging each
+   "CloseThisSection", for the web page to show a thumbnail of the section in its place; it no
+   longer makes the thumbnails, and the cloud draws the section's opener as open, so the sections
+   looked empty until clicked. They open again, as the converted page has them. *)
+openEntitySections[notebook_] := Replace[notebook,
+    Cell[CellGroupData[{head : Cell[_, ___, "EntitySection", ___], rest___}, Closed], opts___] /; ! FreeQ[head, "CloseThisSection"] :>
+        Cell[CellGroupData[{head, rest}, Open], opts],
+    {0, Infinity}];
 
 (* DocumentationBuild makes a page's summary, its metadata's "summary", from its Usage cell, taking
    a two-argument link's label; a paclet symbol's PackageLink has three, so the summary starts with

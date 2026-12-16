@@ -3007,6 +3007,25 @@ VerificationTest[
 ]
 
 VerificationTest[
+    Module[{dir = CreateDirectory[], file, section, states, tidied},
+        file = FileNameJoin[{dir, "PhysicalTheory.nb"}];
+        section[title_, close_] := Cell[title, "EntitySection", If[close, CellTags -> "CloseThisSection", Sequence @@ {}]];
+        (* as DocumentationBuild leaves an Entity page: Properties and Details closed and tagged *)
+        Export[file, Notebook[{
+            Cell[CellGroupData[{section["Sample Entities", False], Cell["a", "Notes"]}, Open]],
+            Cell[CellGroupData[{section["Properties", True], Cell[BoxData[GridBox[{{"p", "q"}}]], "2ColumnTableMod"]}, Closed]],
+            Cell[CellGroupData[{section["Details", True], Cell["b", "Notes"]}, Closed]],
+            Cell[CellGroupData[{Cell["Section", "Section"], Cell["c", "Text"]}, Closed]]}], "NB"];
+        tidied = {tidyBuiltPage[file], tidyBuiltPage[file]};
+        states = Cases[Get[file], Cell[CellGroupData[{Cell[t_String, ___], ___}, state_], ___] :> t -> state, Infinity];
+        DeleteDirectory[dir, DeleteContents -> True];
+        {tidied, states}
+    ],
+    {{True, False}, {"Sample Entities" -> Open, "Properties" -> Open, "Details" -> Open, "Section" -> Closed}},
+    TestID -> "Archive: an Entity page's Properties and Details sections, which the build closes, open again"
+]
+
+VerificationTest[
     Module[{dir = CreateDirectory[], source, built, cell, states, tidied},
         source = FileNameJoin[{dir, "source.nb"}];
         built = FileNameJoin[{dir, "built.nb"}];
