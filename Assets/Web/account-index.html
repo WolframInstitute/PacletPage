@@ -64,12 +64,13 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 28px 64px; }
 .card:hover::before, .card:focus-visible::before { opacity: 1; animation: spin 3s linear infinite; }
 @keyframes spin { to { --angle: 360deg; } }
 .card-top { display: flex; gap: 16px; align-items: center; }
+.card-top > div { min-width: 0; }
 .icon { flex: none; width: 84px; height: 84px; border-radius: 18px; overflow: hidden; background: #fff; border: 1px solid var(--line); display: grid; place-items: center; transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
 .card:hover .icon { transform: rotate(-4deg) scale(1.06); }
 .icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .icon canvas { width: 100%; height: 100%; display: block; }
 .icon.generated { background: #0f1320; }
-.title { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 680; letter-spacing: -.005em; }
+.title { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 680; letter-spacing: -.005em; overflow-wrap: anywhere; }
 .paclet { margin-top: 4px; font: 12.5px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); overflow-wrap: anywhere; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -223,7 +224,10 @@ footer a { color: var(--muted); }
     // the site's title under the name, unless it only spaces the name out, as "Kernel Compiler" does "KernelCompiler"
     const name = s.name || s.site, bare = t => (t || "").toLowerCase().replace(/[\s_-]+/g, "");
     const tagline = s.title && bare(s.title) !== bare(name) ? s.title : "";
-    head.append(el("h2", "title", name));
+    // a long name may break between its words, as "HypergraphRewrite" and "Engine"
+    const title = el("h2", "title");
+    name.split(/(?<=[a-z0-9])(?=[A-Z])/).forEach((word, k) => { if (k) title.append(document.createElement("wbr")); title.append(word); });
+    head.append(title);
     if (tagline) head.append(el("div", "tagline", tagline));
     // the paclet name, free to wrap after its publisher
     if (s.paclet) { const p = el("div", "paclet"); s.paclet.split("/").forEach((part, k) => { if (k) p.append("/", document.createElement("wbr")); p.append(part); }); head.append(p); }
