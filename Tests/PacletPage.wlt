@@ -1699,6 +1699,25 @@ VerificationTest[
 ]
 
 VerificationTest[
+    With[{links = docLinks[
+            StringJoin[
+                "<li><a href=\"https://r.example/D/tutorial/SchonfinkelCombinators.html\">Sch&ouml;nfinkel's Combinators</a></li>",
+                "<a href=\"https://r.example/D/guide/Sub.html\">Sub Guide &raquo;</a>",
+                "<a href=\"https://r.example/D/tutorial/Marks.html\">&ldquo;Quoted&rdquo; &amp;ouml; &e; &Alpha;&hellip;&#246;&#xF6;</a>"
+            ],
+            "https://r.example/D/"
+        ]},
+        {links, esc[links[[1, 3]]]}
+    ],
+    {
+        {{"tutorial", "SchonfinkelCombinators", "Sch\[ODoubleDot]nfinkel's Combinators"}, {"guide", "Sub", "Sub Guide"},
+            {"tutorial", "Marks", "\:201cQuoted\:201d &ouml; &e; \[CapitalAlpha]\[Ellipsis]\[ODoubleDot]\[ODoubleDot]"}},
+        "Sch&#246;nfinkel&#39;s Combinators"
+    },
+    TestID -> "Catalog: a link's text decodes the named references of HTML 4.01 once each, so the rail escapes a title once"
+]
+
+VerificationTest[
     Needs["PacletResource`"];
     Block[{PacletResource`Notebooks`Private`$packageURLTemplate = "https://c.example/obj/u/DeployedResources/Paclet/Pub/Name/Documentation/`1`.html",
             PacletResource`Notebooks`Private`$pacletName = "Pub/Name", PacletResource`Notebooks`Private`$validRefs = None},
