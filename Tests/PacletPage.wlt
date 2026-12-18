@@ -4830,4 +4830,93 @@ VerificationTest[
     TestID -> "Cloud: a listing that fails is tried once more, and one that fails twice is $Failed, never an empty directory"
 ]
 
+VerificationTest[
+    With[{base = "https://c.example/obj/u/"},
+        {
+            siteRecord["Foo", base, "<header><span class=\"pp-name\">Foo &amp; Bar<span class=\"pp-ver\">v1.2</span></span><span class=\"pp-sub\">Pub</span></header><a href=\"https://c.example/obj/u/DeployedResources/Paclet/Pub/Foo\">r</a>"],
+            siteRecord["Old", base, "<html><head><title>Old Name - A line</title></head><body><a href=\"https://c.example/obj/u/DeployedResources/Paclet/Pub/Old/\">r</a></body></html>"],
+            siteRecord["Plain", base, "<span class=\"pp-name\">Plain</span><a href=\"https://elsewhere.example/\">x</a>"],
+            siteRecord["Private", base, Missing["HTTP", 401]]
+        }
+    ],
+    {
+        <|"Site" -> "Foo", "Title" -> "Foo & Bar", "Subtitle" -> "Pub", "DocsVersion" -> "1.2", "URL" -> "https://c.example/obj/u/Foo", "Resource" -> "https://c.example/obj/u/DeployedResources/Paclet/Pub/Foo/"|>,
+        <|"Site" -> "Old", "Title" -> "Old Name", "Subtitle" -> "A line", "DocsVersion" -> Null, "URL" -> "https://c.example/obj/u/Old", "Resource" -> "https://c.example/obj/u/DeployedResources/Paclet/Pub/Old/"|>,
+        Nothing, Nothing
+    },
+    TestID -> "Index: a site's record comes from its shell's header or an older site's title, and a page linking no paclet resource, or that anyone cannot read, is no site"
+]
+
+VerificationTest[
+    Lookup[oneSitePerResource[{
+        <|"Site" -> "FooStaging", "Resource" -> "https://c.example/obj/u/DeployedResources/Paclet/Pub/Foo/"|>,
+        <|"Site" -> "Foo", "Resource" -> "https://c.example/obj/u/DeployedResources/Paclet/Pub/Foo/"|>,
+        <|"Site" -> "Bar", "Resource" -> "https://c.example/obj/u/DeployedResources/Paclet/Pub/Bar/"|>
+    }], "Site"],
+    {"Foo", "Bar"},
+    TestID -> "Index: of two sites of one resource, the one named as the paclet stays"
+]
+
+VerificationTest[
+    Block[{
+        indexBase = Function[Null, "https://c.example/obj/u/"],
+        rootNames = Function[Null, {"Zeta", "ZetaPage", "alpha", "alphaPage", "Lonely", "Secret", "SecretPage"}],
+        readBodies = Function[urls, Map[
+            Function[url, Switch[url,
+                "https://c.example/obj/u/Zeta", "<span class=\"pp-name\">Zeta Functions</span><a href=\"https://c.example/obj/u/DeployedResources/Paclet/Pub/Zeta/\">r</a>",
+                "https://c.example/obj/u/alpha", "<span class=\"pp-name\">alpha</span><span class=\"pp-ver\">v0.9</span><a href=\"https://c.example/obj/u/DeployedResources/Paclet/Pub/Alpha/\">r</a>",
+                "https://c.example/obj/u/DeployedResources/Paclet/Pub/Zeta/", "<img class=\"hero-image\" src=\"https://c.example/obj/u/hero.png\">",
+                "https://c.example/obj/u/DeployedResources/Paclet/Pub/Alpha/", "<p>no hero</p>",
+                _, Missing["HTTP", 401]]],
+            urls]],
+        resourceFields = Function[resource, If[StringContainsQ[resource, "Zeta"], <|"Name" -> "Pub/Zeta", "Version" -> "2.0", "Description" -> "Zeta things"|>, <||>]]
+    },
+        pacletPageIndex["PacletPageRepository", False]
+    ],
+    {
+        <|"Name" -> "alpha", "Site" -> "alpha", "Title" -> "alpha", "Subtitle" -> "", "DocsVersion" -> "0.9", "URL" -> "https://c.example/obj/u/alpha",
+            "Resource" -> "https://c.example/obj/u/DeployedResources/Paclet/Pub/Alpha/", "Paclet" -> Null, "Version" -> "0.9", "Description" -> "", "HeroImage" -> Null, "Image" -> Null|>,
+        <|"Name" -> "Zeta", "Site" -> "Zeta", "Title" -> "Zeta Functions", "Subtitle" -> "", "DocsVersion" -> Null, "URL" -> "https://c.example/obj/u/Zeta",
+            "Resource" -> "https://c.example/obj/u/DeployedResources/Paclet/Pub/Zeta/", "Paclet" -> "Pub/Zeta", "Version" -> "2.0", "Description" -> "Zeta things",
+            "HeroImage" -> "https://c.example/obj/u/hero.png", "Image" -> "https://c.example/obj/u/hero.png"|>
+    },
+    TestID -> "Index: the sites anyone may read, each with its resource's name, version and hero, in the order of their names; the documentation's version stands in for a version the resource does not record"
+]
+
+VerificationTest[
+    ImportString[indexJSON[<|"Account" -> "u", "Computed" -> DateObject[{2026, 1, 1, 0, 0, 0}, TimeZone -> 0],
+        "Sites" -> {<|"Name" -> "Foo", "Site" -> "Foo", "URL" -> "https://c.example/obj/u/Foo", "DocsVersion" -> Null, "Description" -> "caf\[EAcute] <b>"|>}|>], "RawJSON"],
+    <|"account" -> "u", "computed" -> 1767225600,
+        "sites" -> {<|"name" -> "Foo", "site" -> "Foo", "url" -> "https://c.example/obj/u/Foo", "docsVersion" -> Null, "description" -> "caf\[EAcute] <b>"|>}|>,
+    TestID -> "Index: the API's JSON names each site's fields in camel case, the URL as url, and keeps text past ASCII and markup as it is"
+]
+
+VerificationTest[
+    With[{html = indexPageHTML[<|"Name" -> "Caf\[EAcute] & <Co>", "Title" -> "Paclets & Documentation", "Description" -> "d \"q\"",
+            "Links" -> {"GitHub" -> "https://github.com/x?a=1&b=2", "Site" -> "https://example.org/"}, "API" -> "https://c.example/obj/u/Dir/Metadata"|>]},
+        {
+            StringCases[html, "`" ~~ (WordCharacter ..) ~~ "`"],
+            Max[ToCharacterCode[html]] < 128,
+            StringContainsQ[html, "<title>Caf&#233; &amp; &lt;Co&gt; &#183; Paclets</title>"],
+            StringContainsQ[html, "<a class=\"btn btn-primary\" href=\"https://github.com/x?a=1&amp;b=2\">GitHub "],
+            StringContainsQ[html, "<a class=\"btn btn-ghost\" href=\"https://example.org/\">Site "],
+            StringContainsQ[html, "const API = \"https://c.example/obj/u/Dir/Metadata\";"],
+            StringContainsQ[html, "<h1><span class=\"grad\">Paclets &amp; Documentation</span></h1>"]
+        }
+    ],
+    {{}, True, True, True, True, True, True},
+    TestID -> "Index: the page fills every slot, escapes its text, highlights the first link and reads the API it was published with"
+]
+
+VerificationTest[
+    {
+        PublishPacletPageIndex["Links" -> {"x" -> "javascript:alert(1)"}],
+        PublishPacletPageIndex["Links" -> <|"GitHub" -> "https://github.com/x"|>, "CacheTime" -> 10],
+        PublishPacletPageIndex["Directory" -> "a b"]
+    },
+    {$Failed, $Failed, $Failed},
+    {PublishPacletPageIndex::links, PublishPacletPageIndex::ttl, PublishPacletPageIndex::dir},
+    TestID -> "Index: links that are not web addresses, a cache time under a minute and a directory name with a space are refused before anything is published"
+]
+
 End[]

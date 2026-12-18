@@ -35,6 +35,8 @@ Build documentation notebooks from Markdown, preview them locally, and publish a
 - `CheckPacletPage` check a deployed site as a public reader
 - `SetPacletPagePermissions` change the permissions of a cloud resource tree
 - `UnpublishPacletPage` inventory or remove a documentation site and its deployments
+- `PublishPacletPageIndex` publish a page listing an account's documentation sites
+- `PacletPageIndex` list an account's documentation sites with their paclets' latest versions
 
 ### Collect feedback
 

@@ -57,7 +57,9 @@ PacletObject[<|
                 "WolframInstitute`PacletPage`DeployPacletResource",
                 "WolframInstitute`PacletPage`SubmitPacletResource",
                 "WolframInstitute`PacletPage`PublishPacletPage",
-                "WolframInstitute`PacletPage`UnpublishPacletPage"
+                "WolframInstitute`PacletPage`UnpublishPacletPage",
+                "WolframInstitute`PacletPage`PacletPageIndex",
+                "WolframInstitute`PacletPage`PublishPacletPageIndex"
             }
         },
         {

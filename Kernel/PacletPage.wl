@@ -14,7 +14,8 @@
    Check.wl      reachability and version checks
    Publish.wl    the pipeline: markdown -> documentation notebooks -> paclet resource -> site
    Dependencies.wl, DependencySources.wl, DependencyDialog.wl    manage the paclets a consumer declares
-   Local.wl      the site rendered on this computer, without the cloud *)
+   Local.wl      the site rendered on this computer, without the cloud
+   Index.wl      an account's index of its documentation sites, and the API and page that show it *)
 
 BeginPackage["WolframInstitute`PacletPage`"]
 
@@ -101,6 +102,14 @@ PublishPacletPage::usage = "PublishPacletPage[dir, name] builds the documentatio
 resource, publishes the site name around it and checks the site; with \"Submit\" -> True it also submits the paclet \
 to the Paclet Repository.";
 
+PacletPageIndex::usage = "PacletPageIndex[] gives the documentation sites published in the connected cloud account \
+that anyone may read, in the order of their names: for each, its paclet's name, latest version and description, the \
+site's title and URL, the paclet resource it documents and the resource's hero image.";
+
+PublishPacletPageIndex::usage = "PublishPacletPageIndex[] publishes an index of the documentation sites in the connected \
+cloud account: an API that computes PacletPageIndex[] in the account and keeps its answer for a while, and a page, by \
+default the account's root index.html, that lists the sites with their versions and icons, read from the API when it opens.";
+
 PacletPageCatalog::resource = "`1` names no published paclet resource: give \"Publisher/Name\", a Paclet Repository URL, \
 or the URL of a resource under DeployedResources/Paclet.";
 PacletPageCatalog::page = "The published page `1` could not be read (HTTP `2`).";
@@ -115,6 +124,15 @@ DeployPacletPageFeedback::databin = "The feedback Databin could not be created o
 DeployPacletPageFeedback::deploy = "Publishing the feedback page `1` failed: `2`.";
 SetPacletPageFeedbackStatus::status = "`1` is not a feedback status; use one of `2`.";
 SetPacletPageFeedbackStatus::update = "`1` is not a status update: give id -> status, {id, status}, {id, status, note}, or an entry with \"ID\", \"Status\" and \"Note\".";
+PacletPageIndex::cloud = "Not connected to the Wolfram Cloud.";
+PacletPageIndex::dir = "`1` is not the name of a cloud directory.";
+PublishPacletPageIndex::cloud = "Not connected to the Wolfram Cloud.";
+PublishPacletPageIndex::account = "Connected to the Wolfram Cloud as `1`, not as `2`; connect as `2` to publish this index.";
+PublishPacletPageIndex::links = "`1` is not a list of links: give label -> URL, each URL starting with https:// or http://.";
+PublishPacletPageIndex::dir = "`1` is not the name of a cloud directory.";
+PublishPacletPageIndex::target = "`1` is not the name of a cloud object.";
+PublishPacletPageIndex::ttl = "`1` is not a number of seconds of at least 60.";
+PublishPacletPageIndex::deploy = "Publishing `1` failed: `2`.";
 SetPacletPagePermissions::dir = "`1` is not a cloud directory.";
 SetPacletPagePermissions::listing = "Listing the cloud directory `1` failed twice; no permissions were set.";
 
@@ -139,7 +157,7 @@ PacletPageWebAssets[] := <|
 
 (* Reading definitions in a fresh kernel must use locally available paclets. *)
 Block[{$AllowInternet = False, $AllowDataUpdates = False},
-    Scan[Get[FileNameJoin[{$packageDirectory, #}]] &, {"Processes.wl", "Catalog.wl", "Site.wl", "Shell.wl", "Cloud.wl", "Feedback.wl", "Check.wl", "Publish.wl", "Local.wl", "Unpublish.wl", "Dependencies.wl", "DependencySources.wl", "DependencyReport.wl", "DependencyDialog.wl", "Page.wl"}]];
+    Scan[Get[FileNameJoin[{$packageDirectory, #}]] &, {"Processes.wl", "Catalog.wl", "Site.wl", "Shell.wl", "Cloud.wl", "Feedback.wl", "Check.wl", "Publish.wl", "Local.wl", "Unpublish.wl", "Index.wl", "Dependencies.wl", "DependencySources.wl", "DependencyReport.wl", "DependencyDialog.wl", "Page.wl"}]];
 
 End[]
 
