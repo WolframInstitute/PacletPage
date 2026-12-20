@@ -90,7 +90,7 @@ versionAdminHTML[settings_, index_] := Module[{site = esc[settings["site"]], row
     StringJoin["<!doctype html><meta charset=utf-8><title>Release administration</title>",
         "<style>body{font:16px/1.5 system-ui;margin:5% auto;padding:0 20px;max-width:880px}table{width:100%;text-align:left;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ccc}button{color:#a20}a{color:#065c9d}</style>",
         "<h1>", esc[settings["name"]], "</h1><a href=\"", site, "\">Current site</a>",
-        If[TrueQ[settings["feedback"]], " · <a href=\"" <> site <> "Feedback/All\">Feedback</a>", ""],
+        If[TrueQ[settings["feedback"]], " &middot; <a href=\"" <> site <> "Feedback/All\">Feedback</a>", ""],
         "<h2>Version history</h2><p>Purging permanently removes this site's copy of the package, notebooks and site for that version. Feedback is retained.</p>",
         "<table><tr><th>Version</th><th>Published</th><th>Pages</th><th>Action</th></tr>",
         row /@ ReverseSortBy[Keys[index["versions"]], versionKey], "</table>"]
