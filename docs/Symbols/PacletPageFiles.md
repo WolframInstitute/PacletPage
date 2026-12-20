@@ -36,6 +36,8 @@ RelatedTutorials: [PublishingADocumentationSite]
 | `"Filter"` | `True` | whether the header has the filter box |
 | `"SymbolsRail"` | `True` | whether the symbols have a rail of their own |
 | `"ResourceLink"` | `True` | whether the header links to the published page of the page shown |
+| `"InstallURL"` | `None` | direct package URL for the copyable install command above the notebook |
+| `"DetailsPreview"` | `False` | show a collapsed preview of Details on built web symbol pages when the renderer exposes the cells |
 | `"AllFeedbackLink"` | `True` | whether the Feedback panel links to the team's list of all the feedback |
 | `"VersionLabel"` | `False` | the label under the site's name: a string, or `True` for the paclet's published version |
 | `"Footer"` | `False` | whether a footer names the PacletPage the site was made with, linked to its documentation |

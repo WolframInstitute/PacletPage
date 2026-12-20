@@ -899,6 +899,7 @@ export function mountPacletShell(root, opts = {}) {
     if (tool && root.contains(tool)) {
       const kind = tool.getAttribute('data-pp-tool');
       if (kind === 'viewtoggle') { e.preventDefault(); toggleView(tool); }
+      else if (kind === 'copyinstall') copyText(tool.parentElement.querySelector('code').textContent, tool);
       else if (kind === 'feedback') {
         const info = feedbackInfo(tool);
         if (info.url) { e.preventDefault(); openForm(tool); }

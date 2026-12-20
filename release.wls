@@ -21,16 +21,18 @@ account = Replace[Environment["PACLETPAGE_ACCOUNT"], Except[_String?(StringLengt
 repository = FileExistsQ[FileNameJoin[{dir, ".git"}]]
 commit = If[repository, Automatic,
     Replace[Environment["PACLETPAGE_COMMIT"], Except[_String?(StringMatchQ[#, RegularExpression["[0-9a-f]{40}"]] &)] -> Automatic]]
+documentationOptions = Get[FileNameJoin[{dir, "DocumentationOptions.wl"}]]
 result = PublishPacletPage[dir, "PacletPage",
     "Account" -> account,
     "DryRun" -> MemberQ[Rest[$ScriptCommandLine], "--dry-run"],
     "Monitor" -> True,
+    "VersionHistory" -> True,
     (* PACLETPAGE_PARALLEL=0 builds the pages in this kernel alone, on a machine others share *)
     (* no example shows PacletPage's own version, so a new version alone converts no page again *)
     "BuildOptions" -> {"Parallel" -> Replace[Environment["PACLETPAGE_PARALLEL"], {"0" | "False" -> False, _ -> Automatic}], "CacheVersion" -> False},
     (* the release takes the archive its gate built from the same commit, in the same tree *)
-    "ResourceOptions" -> {"Build" -> Automatic, "Commit" -> commit},
-    "SiteOptions" -> {"FeedbackOptions" -> {"Domains" -> {"wolframinstitute.org", "wolfram.com"}}, "VersionLabel" -> True, "Footer" -> True}
+    "ResourceOptions" -> {"Build" -> Automatic, "Commit" -> commit, "PageFeatures" -> documentationOptions["PageFeatures"]},
+    "SiteOptions" -> Join[documentationOptions["SiteOptions"], {"FeedbackOptions" -> {"Domains" -> {"wolframinstitute.org", "wolfram.com"}}, "VersionLabel" -> True, "Footer" -> True}]
 ]
 If[ ! AssociationQ[result], Exit[1]]
 Print["documentation: ", Length[result["Build"]["Notebooks"]], " pages, failed ", result["Build"]["Failed"]]

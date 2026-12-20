@@ -35,6 +35,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 | `"BundleDependencies"` | `False` | package selected declared dependencies (`"Required"`, `All`, or a list of names) as an `"Asset"` extension inside the published `.paclet` archive |
 | `"BuildOptions"` | `{}` | options for `BuildPacletDocumentation` |
 | `"ResourceOptions"` | `{}` | options for `DeployPacletResource`, such as `"Archive"` or `"Exclude"`; the submission builds its archive with them too |
+| `"VersionHistory"` | `False` | retain each release with its package and notebooks, show a version selector and install command, and publish an owner-only administration page |
 | `"SiteOptions"` | `{}` | options for `DeployPacletPage`; a `"Source"` among them wins over the paclet's own, and `"ViewSource" -> False` publishes no sources and shows none |
 | `"CheckOptions"` | `{}` | options for `CheckPacletPage`, such as `"Pages" -> 50` for a sample of a large site |
 | `"Monitor"` | `False` | whether every step prints a line as it goes |

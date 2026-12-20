@@ -249,6 +249,18 @@ feedbackAddress[template_String] := Replace[
 feedbackAddress[File[file_String]] /; FileExistsQ[file] := feedbackAddress[ByteArrayToString[ReadByteArray[file], "UTF-8"]];
 feedbackAddress[_] := None;
 
+installBarXML[release_, url_] := With[{archive = Lookup[release, "install", url]},
+    If[! StringQ[archive] || ! StringStartsQ[archive, "https://" | "http://"], Nothing,
+        XMLElement["div", {"class" -> "pp-install", "aria-label" -> "Install this paclet"}, {
+            XMLElement["strong", {}, {"Install"}],
+            XMLElement["code", {}, {"PacletInstall[" <> wlString[archive] <> "]"}],
+            XMLElement["button", {"type" -> "button", "data-pp-tool" -> "copyinstall"}, {"Copy"}],
+            If[KeyExistsQ[release, "version"],
+                XMLElement["select", {"class" -> "pp-versions", "aria-label" -> "Version history", "disabled" -> "disabled"},
+                    {XMLElement["option", {}, {"v" <> release["version"]}]}], Nothing],
+            If[KeyExistsQ[release, "version"], XMLElement["button", {"class" -> "pp-current", "type" -> "button", "hidden" -> "hidden"}, {"Current"}], Nothing]
+        }]]];
+
 Options[PacletPageFiles] = {
     "SiteURL" -> "",
     "PageURL" -> "page.html",
@@ -265,6 +277,8 @@ Options[PacletPageFiles] = {
     "Filter" -> True,
     "SymbolsRail" -> True,
     "ResourceLink" -> True,
+    "InstallURL" -> None,
+    "DetailsPreview" -> False,
     "AllFeedbackLink" -> True,
     "VersionLabel" -> False,
     "Footer" -> False,
@@ -280,7 +294,7 @@ Options[PacletPageFiles] = {
 shellPresentation[rules_List] := Association @ Cases[FilterRules[rules, {
     "Title", "Subtitle", "Accent", "Filter", "SymbolsRail", "SymbolIndex", "ResourceLink",
     "AllFeedbackLink", "VersionLabel", "Footer", "RootGuide", "StripTitleNumbers", "LayoutControls",
-    "ViewSource", "DarkMode", "Feedback", "DefinitionPage", "Home"
+    "ViewSource", "DarkMode", "Feedback", "DefinitionPage", "Home", "DetailsPreview"
 }] /. {
     HoldPattern["Accent" -> color_?ColorQ] :> ("Accent" -> cssColor[color]),
     HoldPattern["LayoutControls" -> All] -> ("LayoutControls" -> True),
@@ -378,8 +392,10 @@ siteFiles[site_, opts : OptionsPattern[PacletPageFiles]] := Module[
         {catalog["DocBase"], "https://reference.wolfram.com/language/" <> catalog["Name"] <> "/",
             "https://reference.wolframcloud.com/cloudplatform/" <> catalog["Name"] <> "/", "paclet:" <> catalog["Name"] <> "/"}
     ];
+    If[KeyExistsQ[catalog, "Release"], AppendTo[routes, catalog["Release"]["original"]]];
     page = OptionValue["PageURL"];
     shellConfig = <|
+        If[KeyExistsQ[catalog, "Release"], "release" -> catalog["Release"], Nothing],
         "name" -> catalog["Name"],
         "title" -> title,
         "kind" -> kind,
@@ -398,6 +414,7 @@ siteFiles[site_, opts : OptionsPattern[PacletPageFiles]] := Module[
         "theme" -> theme
     |>;
     pageConfig = <|
+        If[KeyExistsQ[catalog, "Release"], "release" -> catalog["Release"], Nothing],
         "title" -> title,
         "kind" -> kind,
         "docBase" -> catalog["DocBase"],
@@ -430,6 +447,7 @@ siteFiles[site_, opts : OptionsPattern[PacletPageFiles]] := Module[
             "body" -> xmlToHTML[shellXML[catalog, <|
                 "DocumentIDs" -> True, "StreamSymbols" -> True, "LinkPrefix" -> "#",
                 "Content" -> {
+                    installBarXML[Lookup[catalog, "Release", <||>], OptionValue["InstallURL"]],
                     XMLElement["div", {"id" -> "loading", "class" -> "pp-loading"}, {"Loading..."}],
                     XMLElement["iframe", {"id" -> "frame", "class" -> "pp-frame", "title" -> "documentation"}, {}]
                 },
@@ -455,7 +473,7 @@ siteFiles[site_, opts : OptionsPattern[PacletPageFiles]] := Module[
                 "Current" -> None
             |>]],
             "config" -> toJSON[shellConfig],
-            "js" -> StringJoin[shellJS, "\n", readAsset["site.js"]]
+            "js" -> StringJoin[shellJS, "\n", If[KeyExistsQ[catalog, "Release"], readAsset["versions.js"], ""], "\n", readAsset["site.js"]]
         |>],
         "page.html" -> fillTemplate[readAsset["page.html"], <|
             "title" -> esc[title],
@@ -464,7 +482,9 @@ siteFiles[site_, opts : OptionsPattern[PacletPageFiles]] := Module[
             "tools" -> xmlToHTML[Replace[pageToolsXML[<|"Name" -> catalog["Name"]|>],
                 XMLElement[tag_, attrs_, children_] :> XMLElement[tag, Append[attrs, "hidden" -> "hidden"], children]]],
             "shellCSS" -> shellCSS,
-            "shellJS" -> shellJS,
+            "shellJS" -> If[TrueQ[OptionValue["DetailsPreview"]], shellJS <> "\n" <> readAsset["details-preview.js"], shellJS],
+            "detailsPreview" -> If[TrueQ[OptionValue["DetailsPreview"]],
+                "if (view === 'built' && /^ref\\/[^/]+$/.test(id)) mountDetailsPreview(node);", ""],
             "config" -> toJSON[pageConfig]
         |>]
     |>

@@ -66,7 +66,7 @@
     err.textContent = message;
     if (id) {
       var a = document.createElement('a');
-      a.href = publishedURL(id);
+      a.href = C.release ? nbURL : publishedURL(id);
       a.target = '_top';
       a.textContent = 'Open the published page';
       err.appendChild(document.createElement('br'));
@@ -116,7 +116,7 @@
   if (definitionPage && !C.definition) { fail('This page could not be loaded.'); return; }
   var hasSource = C.viewSource !== false && !!(C.source || definitionPage);
   if (!hasSource) view = 'built';
-  var nbURL = view === 'source' ? sourceURL : (definitionPage ? C.resource : C.notebooks + nb),
+  var nbURL = view === 'source' ? sourceURL : (definitionPage ? (C.release ? C.definition : C.resource) : C.notebooks + nb),
       staticURL = nbURL.replace('/obj/', '/statichtml/') + '?maxwaitmillis=8000&width=' + w,
       viewLabel = view === 'source' ? 'authoring notebook' : 'built page';
 
@@ -258,7 +258,7 @@
       if (d && d.head) setNotebookDark(d.body, themeIsDark());
     } catch (e) {}
   }
-  if (definitionPage && view === 'built') {
+  if (definitionPage && view === 'built' && !C.release) {
     var resourceFrame = document.getElementById('resource-frame');
     if (window.MutationObserver) {
       new MutationObserver(function () { resourceTheme(resourceFrame); })
@@ -282,6 +282,7 @@
   // 404 and 403 both mean nothing to show: the cloud answers an anonymous reader 403 for an
   // object it will not serve. Anything else (a render timeout, a network blip) is no evidence of
   // absence, so the embedder still gets its turn.
+  `detailsPreview`
   fetch(staticURL, { credentials: 'omit' })
     .then(function (r) { return r.ok ? r.text() : ((r.status === 404 || r.status === 403) ? null : ''); })
     .catch(function () { return ''; })

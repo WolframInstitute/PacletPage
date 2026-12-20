@@ -4919,4 +4919,67 @@ VerificationTest[
     TestID -> "Index: links that are not web addresses, a cache time under a minute and a directory name with a space are refused before anything is published"
 ]
 
+VerificationTest[
+    With[{plain = PacletPageFiles[cloudCatalog], enabled = PacletPageFiles[cloudCatalog,
+            "InstallURL" -> "https://example.org/Name.paclet", "DetailsPreview" -> True]},
+        {StringFreeQ[plain["page.html"], "mountDetailsPreview"], StringContainsQ[enabled["page.html"], "mountDetailsPreview(node)"],
+            StringContainsQ[enabled["index.html"], "https://example.org/Name.paclet"], StringFreeQ[plain["index.html"], "PacletInstall["]}],
+    ConstantArray[True, 4],
+    TestID -> "Optional pages: persistent install command and web preview are opt-in"
+]
+
+VerificationTest[
+    Module[{nb, features, result},
+        nb = Notebook[{Cell[" ", "FooterCell"]}, TaggingRules -> {"Metadata" -> {
+            "paclet" -> "Pub/Name", "uri" -> "Pub/Name/ref/Foo", "history" -> {"XX", "", "", ""}}}];
+        features = <|"CitationURL" -> "https://example.org/site", "FeedbackFormURL" -> "https://example.org/Form"|>;
+        result = pageFeatureCells[nb, features];
+        {
+            validPageFeaturesQ[features], pageFeatureCells[nb, <||>] === nb, pageFeatureCells[result, features] === result,
+            Cases[result, URL[u_] :> u, Infinity],
+            Cases[result, HoldPattern["history" -> h_] :> h, Infinity],
+            Last[result[[1]]], FreeQ[pageFeatureCells[nb /. "Pub/Name/ref/Foo" -> "Pub/Name/guide/Foo", features], "Cite this as"],
+            validPageFeaturesQ[<|"CitationURL" -> "javascript:void(0)"|>],
+            validPageFeaturesQ[<|"VersionHistory" -> <|"ref/Foo" -> {}|>|>]
+        }],
+    {True, True, True, {"https://example.org/site#ref/Foo", "https://example.org/Form?Page=ref%2FFoo"},
+        {{"XX", "", "", ""}}, Cell[" ", "FooterCell"], True, False, False},
+    TestID -> "Optional pages: shared built footer, canonical symbol link, feedback context and untouched metadata"
+]
+
+VerificationTest[
+    Module[{site = "https://c.example/obj/u/Site", state = <|"paclet" -> "Pub/Name", "versions" -> <||>|>,
+        written = <||>, copies = {}, results, admin, file = CreateFile[], responses, settings, deleted = {}, headers},
+        settings = <|"site" -> site, "name" -> "Pub/Name", "owner" -> "owner@example.org",
+            "feedback" -> True, "permissions" -> "Public"|>;
+        headers = <|"referer" -> site <> "Admin", "sec-fetch-dest" -> "document", "sec-fetch-user" -> "?1"|>;
+        Block[{accountBase = ("https://c.example/obj/u" &), publishingAccountQ = (True &),
+                connectedAccount = ("owner@example.org" &), readVersionIndex = (state &),
+                writeVersionIndex = Function[{url, data, access}, state = data; True],
+                cloudCopy = Function[{from, to}, AppendTo[copies, First[to]]; to],
+                mapBlocks = Map, exportPage = Function[{html, url, access}, written[url] = html; CloudObject[url]],
+                CloudDeploy = Function[{content, object, permission}, admin = permission; object, HoldAll],
+                cloudTree = Function[root, {root <> "/Site", root}], DeleteObject = Function[obj, AppendTo[deleted, First[obj]]; Null]},
+            results = DeployPacletPage[Append[cloudCatalog, "Version" -> #], "Site",
+                "VersionArchive" -> file, "Feedback" -> False, "ViewSource" -> False] & /@ {"1.0", "1.1"};
+            responses = {
+                versionAdminAnswer["reader@example.org", settings, "GET", <||>, <||>],
+                versionAdminAnswer["owner@example.org", settings, "GET", <||>, <||>],
+                versionAdminAnswer["owner@example.org", settings, "POST", <||>, <|"version" -> "1.0", "confirm" -> "1.0"|>],
+                versionAdminAnswer["owner@example.org", settings, "POST", headers, <|"version" -> "1.1", "confirm" -> "1.1"|>],
+                versionAdminAnswer["owner@example.org", settings, "POST", headers, <|"version" -> "1.0", "confirm" -> "1.0"|>]
+            }
+        ];
+        DeleteFile[file];
+        {AllTrue[results, AssociationQ], admin, Length[copies], state["current"], Keys[state["versions"]],
+            StringContainsQ[written[site <> "Versions/1.0/Site"], "Pub__Name-1.0.paclet"],
+            StringContainsQ[written[site], "Pub__Name-1.1.paclet"],
+            StringContainsQ[written[site <> "Versions/1.0/SitePage"], "Versions/1.0/Documentation/"],
+            #["StatusCode"] & /@ responses, deleted, versionIDQ["../1.0"]}
+    ],
+    {True, Permissions -> "Private", 8, "1.1", {"1.1"}, True, True, True, {403, 200, 403, 400, 303},
+        {"https://c.example/obj/u/SiteVersions/1.0/Site", "https://c.example/obj/u/SiteVersions/1.0"}, False},
+    TestID -> "Versions: retain snapshots and restrict confirmed purge to the owner and previous releases"
+]
+
 End[]

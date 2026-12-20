@@ -2963,19 +2963,49 @@ singleRuleBeforeExamples[Notebook[cells_List, opts___]] := Notebook[
 ];
 singleRuleBeforeExamples[other_] := other;
 
+(* Apply these after DocumentationBuild, once for both serial and parallel builds.
+   The page id comes from the built metadata, independent of file layout. *)
+validPageFeaturesQ[features_Association] := AllTrue[Normal[features], MatchQ[#,
+    Rule["CitationURL" | "FeedbackFormURL", _String?(StringMatchQ[#, RegularExpression["https?://[^\\s?#]+"]] &)]
+] &];
+validPageFeaturesQ[_] := False;
+
+pageFeatureCells[Notebook[cells_List, before___, TaggingRules -> tags_, after___], features_Association] := Module[
+    {meta = Lookup[Association[tags], "Metadata", {}], uri, id, cite, form, extra, insert},
+    uri = Replace[Lookup[Association[meta], "uri", ""], Except[_String] -> ""];
+    id = StringReplace[uri, RegularExpression["^.*?/(?=(ref|guide|tutorial)/)"] -> ""];
+    If[! StringStartsQ[id, {"ref/", "guide/", "tutorial/"}] || ! FreeQ[cells, CellTags -> "PacletPageFooter"],
+        Return[Notebook[cells, before, TaggingRules -> tags, after]]];
+    cite = Lookup[features, "CitationURL", None];
+    form = Lookup[features, "FeedbackFormURL", None];
+    extra = {
+        If[StringQ[cite] && StringMatchQ[id, "ref/" ~~ Except["/"]..],
+            With[{url = cite <> "#" <> id}, Cell[TextData[{
+                StyleBox["Cite this as", Bold], "\n", Lookup[Association[meta], "paclet", ""] <> ", " <> StringDrop[id, 4] <> ". ",
+                ButtonBox[url, BaseStyle -> "Hyperlink", ButtonData -> {URL[url], None}]
+            }], "Text", CellTags -> "PacletPageFooter"]], Nothing],
+        If[StringQ[form], Cell[TextData[{ButtonBox["Give Feedback", BaseStyle -> "Hyperlink",
+            ButtonData -> {URL[form <> "?Page=" <> URLEncode[id]], None}]}], "Text", CellTags -> "PacletPageFooter"], Nothing]
+    };
+    insert = First @ FirstPosition[cells, Cell[_, "FooterCell", ___], {Length[cells] + 1}, {1}];
+    Notebook[Join[Take[cells, insert - 1], extra, Drop[cells, insert - 1]], before, TaggingRules -> tags, after]
+];
+pageFeatureCells[nb_, _] := nb;
+
 (* the built pages under a built paclet directory tidied in place, where they need it: the number
    tidied. Each page is matched with the converted page it was built from, under the paclet's
    source directory. A page tidied before has neither the delimiter nor the front end's empty
    entries left, and its hidden cells hidden, and is only read. *)
-tidyBuiltPages[builtRoot_String, sourceRoot_ : None] := Count[
-    Function[file, tidyBuiltPage[file, If[StringQ[sourceRoot], FileNameJoin[{sourceRoot, relativePath[builtRoot, file]}], None]]] /@
+tidyBuiltPages[builtRoot_String, sourceRoot_ : None, features_Association : <||>] := Count[
+    Function[file, tidyBuiltPage[file, If[StringQ[sourceRoot], FileNameJoin[{sourceRoot, relativePath[builtRoot, file]}], None], features]] /@
         FileNames["*.nb", FileNameJoin[{builtRoot, "Documentation"}], Infinity],
     True];
 
-tidyBuiltPage[file_String, source_ : None] := With[{collapsed = collapsedCells[source]},
-    (collapsed =!= <||> || StringContainsQ[ReadString[file], "\"PageDelimiter\"" | "\"WorkflowDockedCell\"" | "\"SearchTextTranslated\"" | "PackageLink[" | "\"EntitySection\"" ]) && With[{notebook = Get[file]},
+tidyBuiltPage[file_String, source_ : None, features_Association : <||>] := With[{collapsed = collapsedCells[source]},
+    (features =!= <||> || collapsed =!= <||> || StringContainsQ[ReadString[file], "\"PageDelimiter\"" | "\"WorkflowDockedCell\"" | "\"SearchTextTranslated\"" | "PackageLink[" | "\"EntitySection\"" ]) && With[{notebook = Get[file]},
         With[{tidy = summaryFixed @ restoreCollapsed[openEntitySections @ DeleteCases[singleRuleBeforeExamples[notebook], $frontEndNoise, Infinity], collapsed]},
-            tidy =!= notebook && StringQ[Export[file, tidy, "NB"]]]]
+            With[{result = If[features === <||>, tidy, pageFeatureCells[tidy, features]]},
+                result =!= notebook && StringQ[Export[file, result, "NB"]]]]]
 ];
 
 (* DocumentationBuild closes an Entity page's Properties and Details sections, for the web page to
@@ -3055,7 +3085,7 @@ builtGroupState[cells_, byCell_] := With[{ids = DeleteCases[cellID /@ cells, Non
    messages that belong to it, not to the caller, and a fresh kernel builds what is on disk, not
    what the caller has loaded. Its documentation step is the stock one, followed by the tidying of
    the pages it built, before PacletBuild hashes them into the manifest and packs them. *)
-pacletBuildScript[source_String, buildDir_String, dependencies_List : {}] := StringJoin[
+pacletBuildScript[source_String, buildDir_String, dependencies_List : {}, features_Association : <||>] := StringJoin[
     $quietKernelCode,
     "$ProgressReporting = False;\n",
     dependencyLoadCode[dependencies],
@@ -3065,17 +3095,17 @@ pacletBuildScript[source_String, buildDir_String, dependencies_List : {}] := Str
     "handlers = PacletTools`$PacletExtensionHandlers;\n",
     "With[{stock = handlers[\"Documentation\", \"Build\"]},\n",
     "    handlers[\"Documentation\", \"Build\"] = Function[{extension, root, built, files},\n",
-    "        With[{done = stock[extension, root, built, files]}, WolframInstitute`PacletPage`Private`tidyBuiltPages[built, root]; done]]];\n",
+    "        With[{done = stock[extension, root, built, files]}, WolframInstitute`PacletPage`Private`tidyBuiltPages[built, root, ", ToString[features, InputForm], "]; done]]];\n",
     "result = PacletTools`PacletBuild[", wlString[source], ", ", wlString[buildDir], ", PacletTools`PacletExtensionHandlers -> handlers];\n",
     "report = If[MatchQ[result, _Success], <|\"Archive\" -> result[\"PacletArchive\"]|>, <|\"Failure\" -> ToString[result, InputForm]|>];\n",
     "WriteString[\"stdout\", \"PACLETPAGE-BUILD \" <> ExportString[report, \"RawJSON\", \"Compact\" -> True] <> \"\\n\"];\n",
     $endScriptCode
 ];
 
-freshKernelBuild[source_String, buildDir_String, dependencies_List : {}] := Module[{kernel = kernelExecutable[], script, run, line},
+freshKernelBuild[source_String, buildDir_String, dependencies_List : {}, features_Association : <||>] := Module[{kernel = kernelExecutable[], script, run, line},
     If[ kernel === None, Return[<|"Failure" -> "no kernel executable under " <> $InstallationDirectory|>, Module]];
     script = FileNameJoin[{$TemporaryDirectory, CreateUUID["pacletpage-build-"] <> ".wl"}];
-    Export[script, pacletBuildScript[source, buildDir, dependencies], "Text"];
+    Export[script, pacletBuildScript[source, buildDir, dependencies, features], "Text"];
     run = runWatched[kernelScriptCommand[kernel, script], "archive: PacletBuild builds what is left, the search index and the archive"];
     DeleteFile[script];
     line = If[AssociationQ[run], SelectFirst[StringSplit[run["StandardOutput"], "\n"], StringStartsQ[#, "PACLETPAGE-BUILD "] &, None], None];
@@ -3646,7 +3676,7 @@ stageBundledDependencies[head_Symbol, dir_String, stage_String, spec_] := Catch[
 ], "bundle"];
 
 freshArchive[head_Symbol, dir_String, name_String, docSource_, loadCheck_ : True, pageOptions_Association : <||>] := Module[
-    {buildDir, prefix, recordFile, builtDocsDir, authoring, stageRoot, source, built, pages, load, dependencies, processes, changed, parallel, pruned,
+    {buildDir, prefix, recordFile, featureFile, features = Lookup[pageOptions, "PageFeatures", <||>], builtDocsDir, authoring, stageRoot, source, built, pages, load, dependencies, processes, changed, parallel, pruned,
      excludedQ, links, missing, declared, sources, flagged, bundleSpec, bundleActiveQ, bundled, shipped},
     (* the files the archive leaves out; a symbolic link that leads outside the paclet must be one *)
     excludedQ = Function[path, AnyTrue[Flatten[{Lookup[pageOptions, "Exclude", {}]}], StringMatchQ[path, #] &]];
@@ -3665,10 +3695,15 @@ freshArchive[head_Symbol, dir_String, name_String, docSource_, loadCheck_ : True
        "Incremental", the pages built last time too *)
     Scan[DeleteFile, FileNames[prefix ~~ ("" | ("-" ~~ ___)) ~~ ".paclet", buildDir]];
     If[ FileExistsQ[FileNameJoin[{buildDir, "archive.wl"}]], DeleteFile[FileNameJoin[{buildDir, "archive.wl"}]]];
-    If[ ! TrueQ[Lookup[pageOptions, "Incremental", False]],
+    (* A changed or removed footer must also invalidate unchanged authoring pages. *)
+    featureFile = recordFile <> ".features";
+    If[ ! TrueQ[Lookup[pageOptions, "Incremental", False]] || readRecord[featureFile] =!= features,
         If[ DirectoryQ[FileNameJoin[{buildDir, prefix}]], DeleteDirectory[FileNameJoin[{buildDir, prefix}], DeleteContents -> True]];
         If[ FileExistsQ[recordFile], DeleteFile[recordFile]]
     ];
+    If[features =!= <||> || FileExistsQ[featureFile],
+        If[! DirectoryQ[DirectoryName[featureFile]], CreateDirectory[DirectoryName[featureFile], CreateIntermediateDirectories -> True]];
+        Put[features, featureFile]];
     dependencies = loadedPacletDirectories[dir];
     bundleSpec = Lookup[pageOptions, "BundleDependencies", False];
     bundleActiveQ = bundleSpec =!= False && bundleSpec =!= None;
@@ -3696,7 +3731,7 @@ freshArchive[head_Symbol, dir_String, name_String, docSource_, loadCheck_ : True
     If[ $stuckPages =!= {},
         If[ source =!= dir, DeleteDirectory[stageRoot, DeleteContents -> True]];
         Message[head::stuck, Length[$stuckPages], $stuckPages]; Return[$Failed, Module]];
-    built = freshKernelBuild[source, buildDir, dependencies];
+    built = freshKernelBuild[source, buildDir, dependencies, features];
     If[ source =!= dir, DeleteDirectory[stageRoot, DeleteContents -> True]];
     If[ ! StringQ[built["Archive"]] || ! FileExistsQ[built["Archive"]], Message[head::build, built["Failure"]]; Return[$Failed, Module]];
     pages = archivePages[built["Archive"]];
@@ -3788,7 +3823,7 @@ sourceHash[dir_String, docSource_, pageOptions_Association] := With[
                 FileNameSplit[#][[1]] =!= "build" && ! AnyTrue[FileNameSplit[#], StringStartsQ[#, "."] &] && ! excludedQ[#] &]],
         If[ docSource === Automatic, None,
             Map[{relativePath[docSource, #], FileHash[#, "SHA256", "HexString"]} &, Sort @ Select[FileNames["*", docSource, Infinity], FileType[#] === File &]]],
-        KeyTake[pageOptions, {"Exclude", "Symbols", "BundleDependencies", "ShellOptions"}]
+        KeyTake[pageOptions, {"Exclude", "Symbols", "BundleDependencies", "ShellOptions", "PageFeatures"}]
     }]
 ];
 
@@ -3938,7 +3973,9 @@ transformCode[] := digest[List @@ Map[Function[s, {OwnValues[s], DownValues[s], 
     $buildNoise, $frontEndNoise
 ]]];
 
+DeployPacletResource::features = "PageFeatures accepts CitationURL and FeedbackFormURL as HTTP(S) base URLs.";
 Options[DeployPacletResource] = {
+    "PageFeatures" -> <||>,
     "Account" -> Automatic,
     "DryRun" -> False,
     "DocumentationSource" -> Automatic,
@@ -4022,6 +4059,7 @@ DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonit
     ResourceSystemClient`$AsyncronousResourceInformationUpdates = False, PacletManager`Services`Private`doWeeklyUpdate = Null &}, Catch[Module[
     {definition, paclet, name, built, resource, location, hero, deployed, archive, commit, versioned, offline, target, accountOK, removed, symbolRules, pinned,
      sourceVersioned, source},
+    If[! validPageFeaturesQ[OptionValue["PageFeatures"]], Message[DeployPacletResource::features]; Throw[$Failed, "deploy"]];
     definition = FileNameJoin[{dir, "ResourceDefinition.nb"}];
     If[ ! readyToPublishQ[DeployPacletResource, dir, OptionValue["DocumentationSource"]], Throw[$Failed, "deploy"]];
     offline = offlineDryRunQ[OptionValue["DryRun"]];
@@ -4063,7 +4101,9 @@ DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonit
             Throw[$Failed, "deploy"]]
     ];
     built = With[
-        {pageOptions = <|"Incremental" -> OptionValue["Incremental"], "Parallel" -> OptionValue["Parallel"], "TimeConstraint" -> OptionValue["TimeConstraint"], "Exclude" -> OptionValue["Exclude"], "ArchiveCheck" -> OptionValue["ArchiveCheck"], "Symbols" -> OptionValue["Symbols"], "MaxFailures" -> OptionValue["MaxFailures"], "BundleDependencies" -> OptionValue["BundleDependencies"],
+        {pageOptions = <|
+            If[OptionValue["PageFeatures"] === <||>, Nothing, "PageFeatures" -> OptionValue["PageFeatures"]],
+            "Incremental" -> OptionValue["Incremental"], "Parallel" -> OptionValue["Parallel"], "TimeConstraint" -> OptionValue["TimeConstraint"], "Exclude" -> OptionValue["Exclude"], "ArchiveCheck" -> OptionValue["ArchiveCheck"], "Symbols" -> OptionValue["Symbols"], "MaxFailures" -> OptionValue["MaxFailures"], "BundleDependencies" -> OptionValue["BundleDependencies"],
             If[AssociationQ[$publishedShellOptions], "ShellOptions" -> Join[
                 If[MatchQ[target, CloudObject[_String, ___]], <|"ResourceLink" -> StringTrim[First[target], "/"] <> "/"|>, <||>],
                 $publishedShellOptions], Nothing]|>},
@@ -4321,6 +4361,7 @@ submitPacletResource[dir_String, opts : OptionsPattern[SubmitPacletResource]] :=
 (* ==================== the whole pipeline ==================== *)
 
 Options[PublishPacletPage] = {
+    "VersionHistory" -> False,
     "Account" -> Automatic,
     "Build" -> True,
     "Check" -> True,
@@ -4391,7 +4432,9 @@ PublishPacletPage[dir_String, name_String, opts : OptionsPattern[]] := Block[{$p
             c_Association :> Append[c, "Version" -> resource["Version"]]];
         If[ catalog === $Failed, Throw[$Failed, "publish"]];
         (* the site's options before the paclet's sources, so a "Source" among them wins *)
-        site = DeployPacletPage[catalog, name, "Account" -> OptionValue["Account"], Sequence @@ OptionValue["SiteOptions"], "Source" -> dir];
+        site = DeployPacletPage[catalog, name, "Account" -> OptionValue["Account"],
+            "VersionArchive" -> If[TrueQ[OptionValue["VersionHistory"]], resource["Archive"], None],
+            Sequence @@ OptionValue["SiteOptions"], "Source" -> dir];
         If[ site === $Failed, Throw[$Failed, "publish"]];
         (* a site just published may have pages the cloud has not rendered yet: what fails is
            checked again for up to two minutes *)

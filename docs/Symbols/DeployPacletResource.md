@@ -32,6 +32,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 | `"HeroImage"` | `Automatic` | the resource page's image: by default the definition notebook's; an image, a file, or `None` |
 | `"Examples"` | `Automatic` | the resource page's Examples section: by default only when the definition's example notebook holds an example; `True`, always, as the stock page; `False`, never |
 | `"Archive"` | `None` | a cloud directory to publish the archive in, for `PacletInstall` |
+| `"PageFeatures"` | `<||>` | an association with `"CitationURL"` for canonical symbol citations and `"FeedbackFormURL"` for a page-specific feedback link in built notebooks |
 | `"Commit"` | `Automatic` | the commit the release records; by default the paclet's git commit, marked `+dirty` and a hash of its sources when it has uncommitted changes |
 | `"Republish"` | `False` | whether to replace a version deployed from another commit |
 | `"LoadCheck"` | `True` | whether to load the built archive in a fresh kernel first |

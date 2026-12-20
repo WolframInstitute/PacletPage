@@ -25,13 +25,14 @@ RelatedTutorials: [PublishingADocumentationSite]
 |---|---|---|
 | `"Feedback"` | `True` | whether to publish the feedback form and the team's pages |
 | `"FeedbackOptions"` | `{}` | options for `DeployPacletPageFeedback` |
+| `"VersionArchive"` | `None` | path to the matching package for a versioned cloud catalog. `PublishPacletPage` supplies this when version history is enabled |
 | `"Source"` | `None` | a paclet directory, whose authoring notebooks become the pages' sources |
 | `"Upload"` | `Automatic` | `All` uploads every source notebook again, whatever changed |
 | `"Monitor"` | `False` | whether to print the source notebooks' uploads as they go |
 | `"Account"` | `Automatic` | the Wolfram ID that must be connected |
 | `Permissions` | `"Public"` | the permissions of the two pages and the source notebooks |
 
-- `DeployPacletPage` also takes the options of `PacletPageFiles` that shape the site: `"Title"`, `"Subtitle"`, `"Accent"`, `"Home"`, `"FeedbackEmail"`, `"FeedbackThanks"`, `"DefinitionPage"`, `"ViewSource"`, `"Filter"`, `"SymbolsRail"`, `"ResourceLink"`, `"AllFeedbackLink"`, `"VersionLabel"`, `"Footer"`, `"RootGuide"`, `"StripTitleNumbers"`, `"LayoutControls"`, `"DarkMode"` and `"SymbolIndex"`. With `"ViewSource" -> False` no page has a toggle to its source, the definition notebook's included, and no authoring notebooks are published, whatever `"Source"` says.
+- `DeployPacletPage` also takes the options of `PacletPageFiles` that shape the site: `"Title"`, `"Subtitle"`, `"Accent"`, `"Home"`, `"FeedbackEmail"`, `"FeedbackThanks"`, `"DefinitionPage"`, `"ViewSource"`, `"Filter"`, `"SymbolsRail"`, `"ResourceLink"`, `"AllFeedbackLink"`, `"VersionLabel"`, `"Footer"`, `"RootGuide"`, `"StripTitleNumbers"`, `"LayoutControls"`, `"DarkMode"`, `"SymbolIndex"`, `"InstallURL"` and `"DetailsPreview"`. With `"ViewSource" -> False` no page has a toggle to its source, the definition notebook's included, and no authoring notebooks are published, whatever `"Source"` says.
 - One email setting serves the site and the feedback pages: the address of `"FeedbackEmail"` is the feedback pages' `"Email"` too, and an `"Email"` among `"FeedbackOptions"` gives the site its email fallback, unless each is given.
 - The site works on the same origin as the pages it shows, `https://www.wolframcloud.com`, where both the Paclet Repository's notebooks and deployed resources are served.
 

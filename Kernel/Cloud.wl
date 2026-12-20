@@ -177,6 +177,7 @@ publishSource[dir_String, sourceURL_String, manifestURL_String, permissions_, sh
 
 Options[DeployPacletPage] = Join[
     {
+        "VersionArchive" -> None,
         "Feedback" -> True,
         "FeedbackOptions" -> {},
         "Source" -> None,
@@ -190,16 +191,23 @@ Options[DeployPacletPage] = Join[
 
 DeployPacletPage::name = "`1` is not a site name: use letters, digits, \"_\" and \"-\", with \"/\" between directories.";
 
-DeployPacletPage[catalog_, name_, opts : OptionsPattern[]] := Block[{$deployMonitor = TrueQ[$deployMonitor] || TrueQ[OptionValue["Monitor"]],
+DeployPacletPage[input_, name_, opts : OptionsPattern[]] := Block[{$deployMonitor = TrueQ[$deployMonitor] || TrueQ[OptionValue["Monitor"]],
     ResourceSystemClient`$AsyncronousResourceInformationUpdates = False, PacletManager`Services`Private`doWeeklyUpdate = Null &}, Module[
-    {site, page, feedback, source, files, result, title, mail, feedbackOptions},
+    {site, page, feedback, source, files, result, title, mail, feedbackOptions, catalog = input,
+     archive = OptionValue["VersionArchive"], snapshot = None, base},
     Which[
         ! catalogQ[catalog], Message[PacletPageFiles::catalog, catalog]; Return[$Failed, Module],
         ! siteNameQ[name], Message[DeployPacletPage::name, name]; Return[$Failed, Module],
         ! publishingAccountQ[DeployPacletPage, OptionValue["Account"]], Return[$Failed, Module]
     ];
     site = siteURL[name];
-    page = site <> "Page";
+    base = site;
+    If[archive =!= None,
+        snapshot = stageVersion[site, catalog, archive, OptionValue[Permissions]];
+        If[! AssociationQ[snapshot], Message[DeployPacletPage::versions, site]; Return[$Failed, Module]];
+        catalog = snapshot["Catalog"];
+        base = snapshot["Root"] <> "/Site"];
+    page = base <> "Page";
     title = Replace[OptionValue["Title"], Automatic -> catalog["Title"]];
     {mail, feedbackOptions} = sharedFeedbackEmail[OptionValue["FeedbackEmail"], OptionValue["FeedbackOptions"]];
     feedback = If[ TrueQ[OptionValue["Feedback"]],
@@ -210,12 +218,13 @@ DeployPacletPage[catalog_, name_, opts : OptionsPattern[]] := Block[{$deployMoni
     (* with "ViewSource" -> False no page shows a source, so none is published *)
     source = If[ ! TrueQ[OptionValue["ViewSource"]], None, Replace[OptionValue["Source"], {
         None -> None,
-        dir_String :> publishSource[dir, site <> "Source", site <> "SourceManifest", OptionValue[Permissions], Last[StringSplit[catalog["Name"], "/"]], OptionValue["Upload"] === All],
+        dir_String :> publishSource[dir, base <> "Source", base <> "SourceManifest", OptionValue[Permissions], Last[StringSplit[catalog["Name"], "/"]], OptionValue["Upload"] === All],
         other_ :> (Message[DeployPacletPage::source, other]; $Failed)
     }]];
     If[ source === $Failed, Return[$Failed, Module]];
+    If[AssociationQ[snapshot] && AssociationQ[source] && source["Failed"] =!= {}, Return[$Failed, Module]];
     files = PacletPageFiles[catalog,
-        "SiteURL" -> site,
+        "SiteURL" -> base,
         "PageURL" -> page,
         "FeedbackURL" -> If[AssociationQ[feedback], feedback["Form"], ""],
         "SourceURL" -> If[AssociationQ[source], source["URL"], ""],
@@ -223,14 +232,21 @@ DeployPacletPage[catalog_, name_, opts : OptionsPattern[]] := Block[{$deployMoni
         Sequence @@ FilterRules[{opts}, Options[PacletPageFiles]]
     ];
     If[ ! AssociationQ[files], Return[$Failed, Module]];
+    If[AssociationQ[snapshot] && ! TrueQ[publishVersion[snapshot, files, OptionValue[Permissions], AssociationQ[feedback]]],
+        Return[$Failed, Module]];
     (* the host page first, so the shell never frames a page that is not there yet *)
     Do[
         result = exportPage[files[First[pair]], Last[pair], OptionValue[Permissions]];
         If[ ! MatchQ[result, _CloudObject], Message[DeployPacletPage::export, Last[pair], result]; Return[$Failed, Module]],
-        {pair, {{"page.html", page}, {"index.html", site}}}
+        {pair, {{"page.html", site <> "Page"}, {"index.html", site}}}
     ];
+    (* Announce a release only after both the pinned and current URLs exist. *)
+    If[AssociationQ[snapshot] && (readVersionIndex[site, catalog["Name"]] =!= snapshot["Previous"] ||
+            ! TrueQ[writeVersionIndex[site, snapshot["Index"], OptionValue[Permissions]]]),
+        Message[DeployPacletPage::versions, site]; Return[$Failed, Module]];
     <|
         "Site" -> site,
+        If[AssociationQ[snapshot], "Admin" -> site <> "Admin", Nothing],
         "Page" -> page,
         "Feedback" -> feedback,
         "Source" -> source,

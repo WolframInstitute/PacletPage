@@ -52,6 +52,7 @@
     }
   };
   var shell = mountPacletShell(root, mountOptions);
+  if (C.release) mountVersions(root, C.release);
 
   // routes given relative to the site, a local site's, resolve against it
   C.routes = C.routes.map(function (r) {
@@ -102,6 +103,7 @@
   }
 
   function setTwin(id) {
+    if (C.release && resLink && id) { resLink.href = C.docBase + notebookOf(id); return; }
     if (resLink) resLink.href = id ? publishedURL(id) : C.resource;
   }
 
@@ -121,7 +123,7 @@
       changeView = toggle;
       mountOptions.pageLink = link;
       mountOptions.notebookURL = notebook;
-      frame.parentNode.insertBefore(pageTools, frame.parentNode.firstChild);
+      frame.parentNode.insertBefore(pageTools, frame.parentNode.querySelector(".pp-install") ? frame : frame.parentNode.firstChild);
       shell.refresh();
     }
   };

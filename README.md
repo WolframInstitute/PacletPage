@@ -74,6 +74,8 @@ Copied symbol examples check the latest published paclet version when evaluated.
 
 A site can show source notebooks and collect feedback. The publishing account owns the site's feedback Databin. Use `PacletPageFeedback` to read submissions and `SetPacletPageFeedbackStatus` to record decisions.
 
+See [Optional documentation features](docs/OptionalPageFeatures.md) for a copyable install command, release switching, owner administration, citations, feedback and collapsed Details previews.
+
 Keep the build directories between runs to reuse generated notebooks and web transforms. See [Caching a Documentation Build](docs/Tutorials/CachingADocumentationBuild.md) for what each cache retains and how to verify reuse.
 
 ## Manage paclet dependencies
