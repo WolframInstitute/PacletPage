@@ -31,3 +31,29 @@ test('an older site discovers newer releases and retains the addressed symbol', 
   assert.deepEqual(visited, [site + 'Versions/1.10/Site#ref/Name', site + '#ref/Name']);
   window.close();
 });
+
+test('the release landing page frames the resource and reserves the notebook for View source', () => {
+  const page = readFileSync(join(__dirname, '../Assets/Web/page.html'), 'utf8');
+  const js = page.split('`shellJS`')[1].split('</script>')[0].replace('`detailsPreview`', '');
+  const config = {release: {version:'0.4.0'}, resource:'https://example.org/resource/',
+    definition:'https://example.org/obj/definition.nb', source:'https://example.org/obj/Source',
+    routes:[], notebooks:'https://example.org/obj/Documentation/', title:'Test'};
+  for (const [query, expected] of [['',config.resource], ['&v=source',config.source + '/resource/Test.nb']]) {
+    const {window} = new JSDOM('<div class="pp-pagetools"><a data-pp-tool="viewtoggle"></a><a data-pp-tool="feedback"></a></div>' +
+      '<div id="pp-config"></div><div id="notebook-embed"></div><iframe id="resource-frame"></iframe>',
+      {url:'https://example.org/Page?p=resource/Test' + query, runScripts:'outside-only'});
+    window.document.getElementById('pp-config').textContent = JSON.stringify(config);
+    let shown, fetched;
+    window.mountPacletShell = (_, opts) => { shown = opts.notebookURL; };
+    window.setNotebookDark = () => {};
+    window.themeIsDark = () => false;
+    window.fetch = url => { fetched = url; return new Promise(() => {}); };
+    window.eval(js);
+    assert.equal(shown, expected);
+    if (!query) {
+      assert.equal(window.document.querySelector('iframe').src, config.resource);
+      assert.equal(fetched, undefined);
+    } else assert.match(fetched, /statichtml\/Source\/resource\/Test\.nb/);
+    window.close();
+  }
+});
