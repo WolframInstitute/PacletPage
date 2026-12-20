@@ -30,6 +30,7 @@ test('flat cloud Details cells collapse, reopen intact and survive hydration', a
   assert.equal(doc.querySelector('#link'), original);
   button.click();
   assert.equal(original.parentNode.hidden, true);
+  root.className = 'cached-notebook-background';
   root.innerHTML = html.join('');
   await Promise.resolve();
   assert.equal(doc.querySelectorAll('button').length, 1);

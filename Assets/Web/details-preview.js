@@ -3,7 +3,7 @@
 // in place so their links and the embedder's event handlers survive expansion.
 function mountDetailsPreview(root) {
   function refresh() {
-    const cells = Array.from(root.querySelectorAll('.notebook-native > .cell-native'));
+    const cells = Array.from(root.querySelectorAll('.notebook-native > .cell-native, .cached-notebook-background > .cell-native'));
     const title = cells.find(cell => /^Details(?: and Options)?$/.test(cell.textContent.trim()));
     if (!title || title.querySelector('.pp-details-toggle')) return;
     const notes = [];
