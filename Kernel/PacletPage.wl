@@ -15,7 +15,8 @@
    Publish.wl    the pipeline: markdown -> documentation notebooks -> paclet resource -> site
    Dependencies.wl, DependencySources.wl, DependencyDialog.wl    manage the paclets a consumer declares
    Local.wl      the site rendered on this computer, without the cloud
-   Index.wl      an account's index of its documentation sites, and the API and page that show it *)
+   Index.wl      an account's index of its documentation sites, and the API and page that show it
+   BlogEssay.wl  one notebook, or its markdown, as a blog essay in a single HTML file *)
 
 BeginPackage["WolframInstitute`PacletPage`"]
 
@@ -110,6 +111,12 @@ PublishPacletPageIndex::usage = "PublishPacletPageIndex[] publishes an index of 
 cloud account: an API that computes PacletPageIndex[] in the account and keeps its answer for a while, and a page, by \
 default the account's root index.html, that lists the sites with their versions and icons, read from the API when it opens.";
 
+BuildBlogEssay::usage = "BuildBlogEssay[source] renders an essay as one self-contained HTML page beside source, a markdown \
+file with MarkdownToNotebook's template BlogEssay or the notebook made from it: running text with pictures, each of which \
+copies the code that makes it when clicked.
+BuildBlogEssay[source, file] writes the page to file.
+BuildBlogEssay[source, \"HTML\"] gives the page as a string.";
+
 PacletPageCatalog::resource = "`1` names no published paclet resource: give \"Publisher/Name\", a Paclet Repository URL, \
 or the URL of a resource under DeployedResources/Paclet.";
 PacletPageCatalog::page = "The published page `1` could not be read (HTTP `2`).";
@@ -157,7 +164,7 @@ PacletPageWebAssets[] := <|
 
 (* Reading definitions in a fresh kernel must use locally available paclets. *)
 Block[{$AllowInternet = False, $AllowDataUpdates = False},
-    Scan[Get[FileNameJoin[{$packageDirectory, #}]] &, {"Processes.wl", "Catalog.wl", "Site.wl", "Shell.wl", "Cloud.wl", "Versions.wl", "Feedback.wl", "Check.wl", "Publish.wl", "Local.wl", "Unpublish.wl", "Index.wl", "Dependencies.wl", "DependencySources.wl", "DependencyReport.wl", "DependencyDialog.wl", "Page.wl"}]];
+    Scan[Get[FileNameJoin[{$packageDirectory, #}]] &, {"Processes.wl", "Catalog.wl", "Site.wl", "Shell.wl", "Cloud.wl", "Versions.wl", "Feedback.wl", "Check.wl", "Publish.wl", "Local.wl", "Unpublish.wl", "Index.wl", "Dependencies.wl", "DependencySources.wl", "DependencyReport.wl", "DependencyDialog.wl", "Page.wl", "BlogEssay.wl"}]];
 
 End[]
 

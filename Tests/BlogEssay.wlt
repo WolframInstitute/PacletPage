@@ -1,0 +1,123 @@
+(* :Title: BlogEssay.wlt - tests of BuildBlogEssay *)
+(* :Context: WolframInstitute`PacletPage` *)
+(* :Summary:
+    Offline tests on a fixture notebook. They need a front end, which draws the pictures.
+    Run via run-tests.wls.
+*)
+
+(* a package that is loaded, for a prelude *)
+BeginPackage["BlogEssayTestPackage`"]
+tripled = 3 # &
+EndPackage[]
+$ContextPath = DeleteCases[$ContextPath, "BlogEssayTestPackage`"];
+
+Begin["WolframInstitute`PacletPage`Private`"]
+
+
+(* === blog essays === *)
+
+(* an essay as MarkdownToNotebook's template BlogEssay makes it: figures, helpers and a prelude by
+   the roles in the cells' TaggingRules. Its pictures are strings, which need no plotting. *)
+essayRole[role_, rest___Rule] := TaggingRules -> <|"BlogEssay" -> <|"Role" -> role, rest|>|>;
+essayInput[boxes_, options___] := Cell[BoxData[boxes], "Input", options];
+essayOutput[text_String] := Cell[BoxData["\"" <> text <> "\""], "Output"];
+essayCall[f_String, x_] := RowBox[{f, "[", x, "]"}];
+essayDefinition[f_String, body_] := RowBox[{RowBox[{essayCall[f, "x_"], ":=", body}], ";"}];
+
+fixtureEssay = Notebook[{
+    Cell["A notice.", "Notice"], Cell["Is It \"Simple\"?", "Title"], Cell["January 1, 2026", "Date"],
+    essayInput[RowBox[{RowBox[{essayCall["PacletInstall", "\"Pub/Absent\""], ";"}], "\n", RowBox[{essayCall["Needs", "\"PubAbsent`\""], ";"}]}], essayRole["Prelude"]],
+    essayInput[RowBox[{RowBox[{essayCall["Needs", "\"BlogEssayTestPackage`\""], ";"}]}], essayRole["Prelude"]],
+    essayInput[RowBox[{
+        RowBox[{"(*", " ", "helpers", " ", "*)"}], "\n", essayDefinition["double", RowBox[{"2", " ", "x"}]], "\n",
+        essayDefinition["fourfold", essayCall["double", essayCall["double", "x"]]], "\n", essayDefinition["unused", "x"]
+    }], InitializationCell -> True, essayRole["Helper"]],
+    Cell[CellGroupData[{essayInput[essayCall["Range", "3"], essayRole["Hero", "Alt" -> "three \"numbers\""]], essayOutput["hero"]}, {2}]],
+    Cell[CellGroupData[{
+        Cell["First Part", "Section"],
+        Cell[TextData[{"It's ", StyleBox["so", FontSlant -> "Italic"], ", see ", ButtonBox["this", BaseStyle -> "Hyperlink", ButtonData -> {URL["https://r.example/?a&b"], None}],
+            " and ", Cell[BoxData[SqrtBox["n"]], "InlineFormula"], "."}], "Text"],
+        Cell[CellGroupData[{essayInput[essayCall["fourfold", "5"], essayRole["Figure", "Name" -> "Four Times"]], essayOutput["four"]}, {2}]],
+        Cell[CellGroupData[{essayInput[essayCall["tripled", "x"], essayRole["Figure"]], essayOutput["days"]}, Open]],
+        Cell["one", "Item"], Cell["inner", "Subitem"], Cell["two", "Item"],
+        Cell["A <quote>.", "Text", CellFrame -> {{3, 0}, {0, 0}}],
+        Cell[BoxData[GridBox[{{Cell[TextData[StyleBox["A", FontWeight -> "Bold"]], "TableText"]}, {Cell["b", "TableText"]}}]], "Text"],
+        essayInput[essayCall["Quit", ""], essayRole["Code"]]
+    }, Open]],
+    Cell["First Part", "Section"]
+}, TaggingRules -> <|"BlogEssay" -> <|"Title" -> "Is It Simple?", "Description" -> "A & B", "Stripe" -> "Click any diagram."|>|>];
+
+essayHTMLText = BuildBlogEssay[fixtureEssay, "HTML"];
+essayCopied = StringReplace[
+    StringCases[essayHTMLText, "data-code=\"" ~~ code : Except["\""] .. ~~ "\"" :> code],
+    {"&quot;" -> "\"", "&lt;" -> "<", "&gt;" -> ">", "&amp;" -> "&", "&#39;" -> "'"}
+];
+
+VerificationTest[
+    {StringQ[essayHTMLText], Max[ToCharacterCode[essayHTMLText]] < 128, StringCount[essayHTMLText, "<img "], StringFreeQ[essayHTMLText, "src=\"http" | "<link"]},
+    {True, True, 3, True},
+    TestID -> "BlogEssay: the page is one ASCII file with its pictures inside"
+]
+
+VerificationTest[
+    Pause[1.1]; {BuildBlogEssay[fixtureEssay, "HTML"] === essayHTMLText,
+        ImageQ[ImportByteArray[BaseDecode[First[StringCases[essayHTMLText, "base64," ~~ data : Except["\""] .. :> data]]], "PNG"]]},
+    {True, True},
+    TestID -> "BlogEssay: the same source gives the same page"
+]
+
+VerificationTest[
+    StringContainsQ[essayHTMLText, #] & /@ {
+        "<title>Is It &#8220;Simple&#8221;?</title>", "content=\"A &amp; B\"", "<div class=\"notice\">A notice.</div>",
+        "<p>It&#8217;s <em>so</em>, see <a href=\"https://r.example/?a&amp;b\">this</a> and <math><msqrt><mi>n</mi></msqrt></math>.</p>",
+        "<ul><li>one<ul><li>inner</li></ul></li><li>two</li></ul>", "<blockquote><p>A &lt;quote&gt;.</p></blockquote>",
+        "<thead><tr><th>", "alt=\"three &quot;numbers&quot;\"", "<pre><code>Quit[]</code></pre>"
+    },
+    ConstantArray[True, 9],
+    TestID -> "BlogEssay: text, lists, quotes, tables and formulas become HTML"
+]
+
+VerificationTest[
+    {StringCases[essayHTMLText, "<h2 id=\"" ~~ id : Except["\""] .. :> id], StringCount[essayHTMLText, "href=\"#first-part"],
+        First @ First @ StringPosition[essayHTMLText, "class=\"figure hero\""] < First @ First @ StringPosition[essayHTMLText, "class=\"stripe\""]},
+    {{"first-part", "first-part-2"}, 2, True},
+    TestID -> "BlogEssay: every section has an anchor of its own in the contents, and the stripe follows the hero"
+]
+
+VerificationTest[
+    {Length[essayCopied], StringCount[essayHTMLText, "<pre><code>tripled[x]"], StringFreeQ[essayHTMLText, "<code>fourfold"]},
+    {3, 1, True},
+    TestID -> "BlogEssay: only a group that is open shows its code"
+]
+
+VerificationTest[
+    Function[code, StringContainsQ[code, #] & /@ {"PubAbsent", "BlogEssayTestPackage`\\", "double[x_]", "fourfold[x_]", "unused"}] /@ essayCopied,
+    {{True, False, False, False, False}, {True, False, True, True, False}, {True, True, False, False, False}},
+    TestID -> "BlogEssay: copied code has the definitions it uses, and the packages it uses or that are not here to ask"
+]
+
+VerificationTest[
+    Block[{$Context = "EssayTest`", $ContextPath = {"System`", "EssayTest`"}},
+        With[{lines = DeleteCases[First @ First @ ToExpression[essayCopied[[2]], InputForm], "\n"]},
+            {Length[lines], Last[ToExpression[#, StandardForm] & /@ Drop[lines, 2]]}
+        ]
+    ],
+    {4, 20},
+    TestID -> "BlogEssay: copied code evaluates, line after line, to the picture's result"
+]
+
+VerificationTest[
+    BuildBlogEssay[ReplaceAll[fixtureEssay, essayDefinition["unused", "x"] -> RowBox[{"unused", "[", "["}]], "HTML"] // StringQ,
+    True,
+    {BuildBlogEssay::helper},
+    TestID -> "BlogEssay: a helper that does not parse is reported"
+]
+
+VerificationTest[
+    BuildBlogEssay["no such file.md"],
+    $Failed,
+    {BuildBlogEssay::source},
+    TestID -> "BlogEssay: a missing source is reported"
+]
+
+End[]

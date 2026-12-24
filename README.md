@@ -39,6 +39,14 @@ BuildPacletPageSite["path/to/MyPaclet"]
 
 Open the file identified by `"Site"` from a local web server. The [publishing tutorial](docs/Tutorials/PublishingADocumentationSite.md) walks through a complete preview with the bundled example paclet.
 
+## Render an essay
+
+`BuildBlogEssay` turns one markdown file with MarkdownToNotebook's template `BlogEssay`, or the notebook made from it, into a self-contained HTML page. A click on a picture copies a cell with the code that makes it.
+
+```wl
+BuildBlogEssay["path/to/Essay.md"]
+```
+
 ## Publish and verify
 
 Use `PublishPacletPage` from a kernel connected to the publishing account. It builds the documentation, deploys the resource and documentation site, and runs public reachability checks.

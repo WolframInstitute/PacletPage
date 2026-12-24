@@ -38,6 +38,10 @@ Build documentation notebooks from Markdown, preview them locally, and publish a
 - `PublishPacletPageIndex` publish a page listing an account's documentation sites
 - `PacletPageIndex` list an account's documentation sites with their paclets' latest versions
 
+### Write an essay
+
+- `BuildBlogEssay` render an essay as one HTML page whose pictures copy their code
+
 ### Collect feedback
 
 - `DeployPacletPageFeedback` publish the form and team views

@@ -1,0 +1,56 @@
+/* the page of BuildBlogEssay: one column of serif text, headings in red italics, pictures as buttons */
+*{box-sizing:border-box}
+html{scroll-padding-top:60px}
+body{margin:0;background:#fff;color:#222;font-family:Georgia,'Times New Roman',serif;font-size:16px}
+main{max-width:700px;margin:0 auto;padding:2.2rem 16px 5rem}
+h1{font-size:2.36rem;font-weight:normal;line-height:1.2;color:#c42c1f;margin:0 0 4px}
+time,.author{display:block;color:#535353;font-size:1rem;line-height:21px;margin:6px 0 0}
+main>time:last-of-type,main>.author{margin-bottom:26px}
+time:has(+.author){margin-bottom:0!important}
+h2{font-size:1.4rem;font-style:italic;font-weight:normal;line-height:1.3;color:#c42c1f;margin:1.6rem 0 1rem}
+h3{font-size:1.2rem;font-style:italic;font-weight:normal;line-height:1.3;color:#c42c1f;margin:1.4rem 0 .9rem}
+h4{font-size:1.05rem;font-weight:bold;line-height:1.3;margin:1.3rem 0 .8rem}
+p,li,blockquote{font-size:1.03rem;line-height:1.7}
+p{margin:0 0 1.15rem}
+.subtitle{color:#535353;font-size:1.2rem}
+ul,ol{margin:0 0 1.15rem;padding-left:1.6rem}
+li{margin:0 0 .4rem}
+li>ul,li>ol{margin:.4rem 0 0}
+a{color:#19749a;text-decoration:none}
+a:hover{color:#d76a00}
+strong{font-weight:600}
+blockquote{margin:0 0 1.15rem;padding:.2rem 0 .2rem 1.2rem;border-left:3px solid #ddd;font-style:italic;color:#444}
+blockquote p{margin:0}
+code{font:.88em/1.5 'Source Code Pro',Menlo,Consolas,monospace}
+pre{margin:0 0 1rem;padding:10px 14px;background:#f9f9f9;border:1px solid #ddd;border-radius:4px;overflow-x:auto;line-height:1.45}
+.table{overflow-x:auto;margin:0 0 1.3rem}
+table{border-collapse:collapse;font:.9rem/1.45 'Source Sans Pro','Source Sans 3',Arial,sans-serif}
+th,td{border:1px solid #aaa;padding:5px 12px;text-align:left}
+th{background:#eaeaea;font-style:italic;font-weight:normal}
+.figure{margin:0 0 1rem -6px;line-height:0}
+.figure pre{margin-left:6px}
+.figure>img{margin-left:6px;max-width:100%;height:auto}
+.c2c{font:inherit;background:none;padding:5px;border:1px solid transparent;border-radius:5px;cursor:pointer;display:inline-block;max-width:100%}
+.c2c img{max-width:100%;height:auto;display:block}
+.c2c img+img{margin-top:8px}
+.c2c:hover,.c2c:focus-visible{box-shadow:0 0 6px rgb(40 190 250/40%);background:linear-gradient(0deg,rgb(40 200 250/5%),rgb(40 200 250/0) 20%,rgb(40 200 250/0) 80%,rgb(40 200 250/5%));outline:none}
+.hero,.hero>img{margin-left:0}
+.hero .c2c{padding:0}
+img.inline{vertical-align:middle}
+.stripe{background:#f6fcff;border:1px solid #cfe3ea;font:italic .85rem/1.5 'Source Sans Pro','Source Sans 3',Arial,sans-serif;color:#3f5f6a;padding:.75rem 1.5rem;margin:0 0 2rem;max-width:620px}
+.notice{border:2px solid #ffce8e;background:#fff4e6;font:.9rem/1.5 'Source Sans Pro','Source Sans 3',Arial,sans-serif;padding:8px 15px;margin:0 0 1.6rem}
+nav{position:sticky;top:0;background:#fff;border-bottom:2px solid #fdbf3d;font:13px/1 'Source Sans Pro','Source Sans 3',Arial,sans-serif;z-index:5}
+nav>div{max-width:700px;margin:0 auto;padding:0 16px;display:flex;align-items:center;position:relative}
+nav summary{list-style:none;white-space:nowrap;cursor:pointer;color:#535353;padding:11px 14px 10px 0}
+nav summary::-webkit-details-marker{display:none}
+nav summary:before{content:'\2261  ';color:#c42c1f}
+nav summary:hover{color:#c42c1f}
+.running-title{border-left:1px solid #ddd;font-style:italic;color:#535353;padding:4px 0 3px 14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+nav ul{position:absolute;top:38px;left:8px;width:min(380px,92vw);max-height:75vh;overflow:auto;margin:0;padding:0;list-style:none;background:#fff3d7;border:1px solid #fee9b9;border-radius:5px;box-shadow:-5px 5px 5px rgb(0 0 0/15%)}
+nav li{margin:0}
+nav li a{display:block;color:#222;font-size:.914rem;line-height:1.3;padding:8px 10px}
+nav li a:hover{background:#fde2ae;color:#222}
+#tip{position:fixed;font:12px/1 Arial,sans-serif;color:#666;background:#f0f0f0;border:1px solid #ddd;border-radius:3px;padding:9px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:9}
+#tip.on{opacity:1}
+@media(max-width:600px){h1{font-size:2rem}h2{font-size:1.5rem}p,li{font-size:1.06rem}}
+@media print{nav,.stripe,#tip{display:none}}

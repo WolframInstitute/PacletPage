@@ -38,6 +38,7 @@ PacletObject[<|
                 "WolframInstitute`PacletPage`PacletPageFiles",
                 "WolframInstitute`PacletPage`PacletPageWebAssets",
                 "WolframInstitute`PacletPage`BuildPacletPageSite",
+                "WolframInstitute`PacletPage`BuildBlogEssay",
                 "WolframInstitute`PacletPage`DeployPacletPage",
                 "WolframInstitute`PacletPage`DeployPacletPageFeedback",
                 "WolframInstitute`PacletPage`PacletPageFeedback",
