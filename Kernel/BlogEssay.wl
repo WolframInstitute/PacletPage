@@ -17,6 +17,7 @@
 
 BuildBlogEssay::source = "`1` is not a notebook, a notebook file or a markdown file.";
 BuildBlogEssay::convert = "`1` was not converted to a notebook.";
+BuildBlogEssay::write = "The page could not be written to `1`.";
 BuildBlogEssay::raster = "The output `1` could not be rendered as an image.";
 BuildBlogEssay::parse = "The code of `1` could not be read; its picture is shown without it.";
 
@@ -33,10 +34,17 @@ BuildBlogEssay[source_, target_, OptionsPattern[]] := Enclose[
         If[target === "HTML", Return[html, Module]];
         file = Replace[target, {File[f_] :> f, Automatic :> essayTarget[source]}];
         If[! StringQ[file], Message[BuildBlogEssay::source, source]; Confirm[$Failed]];
-        With[{stream = OpenWrite[file, BinaryFormat -> True]}, BinaryWrite[stream, StringToByteArray[html, "UTF-8"]]; Close[stream]];
+        If[! essayWrite[file, StringToByteArray[html, "UTF-8"]], Message[BuildBlogEssay::write, file]; Confirm[$Failed]];
         File[ExpandFileName[file]]
     ],
     $Failed &
+];
+
+(* whether all of it was written *)
+essayWrite[file_String, bytes_ByteArray] := With[{stream = Quiet[OpenWrite[file, BinaryFormat -> True]]},
+    Head[stream] === OutputStream && With[{written = Quiet[Check[BinaryWrite[stream, bytes]; True, False]]},
+        Quiet[Check[Close[stream]; True, False]] && written
+    ]
 ];
 
 essayTarget[File[f_]] := essayTarget[f];
@@ -234,6 +242,7 @@ essaySourceText[Cell[t_, ___]] := essayPlain[essayText[t]];
    preludes the picture needs, the definitions its code uses, from the helpers and the pictures
    before it, folded into one iconized object, and then the code as it is in the notebook. *)
 
+(* the context the code is read in; a page has one of its own, so that removing it takes nobody's symbols *)
 $essayContext = "BlogEssayCode`";
 
 (* the packages the preludes load, where they are installed. Code is read with them on the context
@@ -364,7 +373,10 @@ essayClipboard[code_List, input_Cell, preludes_List, statements_List] := Module[
 ];
 
 (* the figures' copied texts, by the place of their block; earlier pictures' definitions count as helpers *)
-essayCodes[blocks_List] := Block[{$essayPackages = {}}, Module[{preludes, statements = {}, codes = <||>, read},
+essayCodes[blocks_List] := Block[{$essayPackages = {}, $essayContext = "BlogEssayCode" <> StringDelete[CreateUUID[], "-"] <> "`"},
+    WithCleanup[essayReadCodes[blocks], Quiet[Remove[Evaluate[$essayContext <> "*"]]]]
+];
+essayReadCodes[blocks_List] := Module[{preludes, statements = {}, codes = <||>, read},
     (* code that does not parse is named: a picture whose copied code lacks it would not evaluate *)
     read[f_, cell_, name_] := With[{found = f[cell]},
         If[MemberQ[found, $Failed], Message[BuildBlogEssay::helper, name]]; DeleteCases[found, $Failed]];
@@ -382,12 +394,20 @@ essayCodes[blocks_List] := Block[{$essayPackages = {}}, Module[{preludes, statem
         ] &,
         blocks
     ];
-    Quiet[Remove[Evaluate[$essayContext <> "*"]]];
     codes
-]];
+];
 
 (* ==================== the page ==================== *)
 
+(* one anchor for each heading: numbered where it is taken, by another heading or by the page itself *)
+essayAnchors[slugs_List] := Module[{used = {"top", "tip"}},
+    Function[slug, Module[{base = Replace[slug, "" -> "section"], id, n = 1},
+        id = base;
+        While[MemberQ[used, id], id = base <> "-" <> ToString[++n]];
+        AppendTo[used, id];
+        id
+    ]] /@ slugs
+];
 essaySlug[s_String] := StringTrim[StringReplace[ToLowerCase[RemoveDiacritics[s]], RegularExpression["[^a-z0-9]+"] -> "-"], "-"];
 
 essayParagraph[tag_String, block_] := XMLElement[tag, {}, Flatten[{essayText[First[block["Cell"]]]}]];
@@ -430,9 +450,7 @@ essayPage[nb : Notebook[cells_List, ___], robots_] := Module[{meta = essayTag[nb
     title = Replace[cellOf["Title"], {None :> Lookup[meta, "Title", "Untitled"], x_ :> essayPlain[x]}];
     body = Select[Transpose[{Range[Length[blocks]], blocks}], ! MemberQ[{"Title", "Date", "Author", "Notice", "Helper", "Prelude"}, #[[2]]["Type"]] &];
     headings = Select[body, #[[2]]["Type"] === "Heading" &];
-    (* one anchor each, numbered where two headings read the same *)
-    anchors = With[{slugs = essaySlug[essayPlain[essayText[First[#[[2]]["Cell"]]] // List]] & /@ headings},
-        AssociationThread[headings[[All, 1]], MapIndexed[With[{n = Count[Take[slugs, First[#2]], #1]}, If[n > 1, #1 <> "-" <> ToString[n], #1]] &, slugs]]];
+    anchors = AssociationThread[headings[[All, 1]], essayAnchors[essaySlug[essayPlain[essayText[First[#[[2]]["Cell"]]] // List]] & /@ headings]];
     first = If[body =!= {} && body[[1, 2]]["Type"] === "Figure" && body[[1, 2]]["Tag"]["Role"] === "Hero", 1, 0];
     body2 = Join @@ (If[#[[1, 2]]["Type"] === "Item", {essayList[#[[All, 2]]]}, essayHTML[#, codes, anchors] & /@ #] & /@
         Split[body, #1[[2]]["Type"] === "Item" && #2[[2]]["Type"] === "Item" &]);

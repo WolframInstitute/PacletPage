@@ -127,6 +127,33 @@ VerificationTest[
 ]
 
 VerificationTest[
+    With[{html = BuildBlogEssay[Notebook[Cell[#, "Section"] & /@ {"Top", "A", "A", "A 2", "\[CapitalPi]", "\[CapitalPi]"}], "HTML"]},
+        {StringCases[html, "<h2 id=\"" ~~ Shortest[id___] ~~ "\"" :> id], StringCases[html, "<li><a href=\"#" ~~ Shortest[id___] ~~ "\"" :> id]}
+    ],
+    {{"top-2", "a", "a-2", "a-2-2", "section", "section-2"}, {"top", "top-2", "a", "a-2", "a-2-2", "section", "section-2"}},
+    TestID -> "BlogEssay: no two parts of a page have the same anchor, and none has an empty one"
+]
+
+VerificationTest[
+    BlogEssayCode`mine = 11;
+    With[{before = Contexts["BlogEssayCode*"]},
+        {BuildBlogEssay[fixtureEssay, "HTML"] === essayHTMLText, BlogEssayCode`mine, Catenate[Names[# <> "*"] & /@ Complement[Contexts["BlogEssayCode*"], before]]}
+    ],
+    {True, 11, {}},
+    TestID -> "BlogEssay: reading an essay's code leaves no symbols and removes nobody else's"
+]
+
+VerificationTest[
+    With[{dir = CreateDirectory[]},
+        {BuildBlogEssay[Notebook[{Cell["A", "Title"]}], FileNameJoin[{dir, "missing", "page.html"}]],
+            FileExistsQ[BuildBlogEssay[Notebook[{Cell["A", "Title"]}], FileNameJoin[{dir, "page.html"}]]], DeleteDirectory[dir, DeleteContents -> True]}
+    ],
+    {$Failed, True, Null},
+    {BuildBlogEssay::write},
+    TestID -> "BlogEssay: a page that cannot be written is reported"
+]
+
+VerificationTest[
     BuildBlogEssay["no such file.md"],
     $Failed,
     {BuildBlogEssay::source},
