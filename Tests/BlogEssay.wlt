@@ -114,6 +114,19 @@ VerificationTest[
 ]
 
 VerificationTest[
+    With[{comment = RowBox[{"(*", " ", "why", " ", "*)"}], sum = RowBox[{"1", "+", "\n", "2"}], line = RowBox[{"a", "=", GridBox[{{"1"}}]}]},
+        {
+            essayStatements[Cell[BoxData[RowBox[{comment, "\n", RowBox[{RowBox[{"a", "=", "7"}], "\n", RowBox[{comment, "\n", RowBox[{"8", "\n", "11"}]}]}]}]], "Input"]][[All, 2]],
+            essayLines[RowBox[{comment, "\n", RowBox[{line, "\n", "11"}]}]],
+            essayLines[RowBox[{line, "\n", sum}]],
+            essayDefinitions[Cell[BoxData[RowBox[{comment, "\n", RowBox[{"7", "\n", "11"}]}]], "Input"]][[All, 2]]
+        } /. comment -> "comment"
+    ],
+    {{HoldComplete[BlogEssayCode`a = 7], HoldComplete[8], HoldComplete[11]}, {"comment", RowBox[{"a", "=", GridBox[{{"1"}}]}], "11"}, {RowBox[{"a", "=", GridBox[{{"1"}}]}], RowBox[{"1", "+", "\n", "2"}]}, {HoldComplete[7], HoldComplete[11]}},
+    TestID -> "BlogEssay: the lines of a cell are read one by one, also after a comment"
+]
+
+VerificationTest[
     BuildBlogEssay["no such file.md"],
     $Failed,
     {BuildBlogEssay::source},

@@ -268,11 +268,21 @@ essayLines[b : RowBox[row_List]] /; ! FreeQ[b, _String?(StringMatchQ[#, "\n" ..]
         If[StringQ[code], Quiet[UsingFrontEnd[FrontEndExecute[FrontEnd`UndocumentedTestFEParserPacket[code, True]]]], None],
         {
             {BoxData[parsed_], ___} :> DeleteCases[Flatten[{parsed}], _String?essayBlankQ],
-            _ :> DeleteCases[Replace[SplitBy[row, MatchQ[_String?(StringMatchQ[#, "\n" ..] &)]], {{x_} :> x, x_List :> RowBox[x]}, {1}], _String?essayBlankQ]
+            _ :> essayRows[b]
         }
     ]
 ];
 essayLines[b_] := {b};
+(* a row of lines has one box between its line ends, where an expression that goes on over a line has
+   several; after a comment the lines that follow are such a row inside the first *)
+essayRows[b : RowBox[row_List]] := With[{lines = DeleteCases[SplitBy[row, essayLineEndQ], {_?essayLineEndQ, ___}]},
+    If[ MemberQ[row, _?essayLineEndQ] && AllTrue[lines, Length[#] === 1 &],
+        DeleteCases[Catenate[essayRows @@@ lines], _String?essayBlankQ],
+        {b}
+    ]
+];
+essayRows[b_] := {b};
+essayLineEndQ[b_] := StringQ[b] && StringMatchQ[b, "\n" ..];
 essayBlankQ[s_String] := StringMatchQ[s, WhitespaceCharacter ...];
 essayStatement[b_] := With[{held = essayHeld[b]},
     If[held === $Failed, {$Failed}, {b, #, essayDefines[#], essayNames[#]} & /@ essaySplit[held]]
