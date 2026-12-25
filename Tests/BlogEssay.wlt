@@ -107,6 +107,31 @@ VerificationTest[
 ]
 
 VerificationTest[
+    With[{copied = StringReplace[
+            First @ StringCases[
+                BuildBlogEssay[Notebook[{
+                    essayInput[RowBox[{RowBox[{essayCall["Needs", "\"BlogEssayTestPackage`\""], ";"}]}], essayRole["Prelude"]],
+                    essayInput[essayDefinition["ninefold", essayCall["tripled", essayCall["tripled", "x"]]], InitializationCell -> True, essayRole["Helper"]],
+                    Cell[CellGroupData[{essayInput[essayCall["ninefold", "2"], essayRole["Figure"]], essayOutput["eighteen"]}, Open]]
+                }], "HTML"],
+                "data-code=\"" ~~ code : Except["\""] .. ~~ "\"" :> code
+            ],
+            {"&quot;" -> "\"", "&lt;" -> "<", "&gt;" -> ">", "&amp;" -> "&", "&#39;" -> "'"}
+        ]},
+        {
+            StringContainsQ[copied, "tripled[tripled[x]]"], StringFreeQ[copied, "BlogEssayTestPackage`tripled"],
+            (* read as a notebook reads the lines after the prelude, with the package on the context path *)
+            Block[{$Context = "EssayTestShort`", $ContextPath = {"BlogEssayTestPackage`", "System`", "EssayTestShort`"}},
+                Last[ToExpression[#, StandardForm] & /@ DeleteCases[First @ First @ First @ ToExpression[copied, InputForm, Hold], "\n"]]
+            ],
+            Names["EssayTestShort`tripled"]
+        }
+    ],
+    {True, True, 18, {}},
+    TestID -> "BlogEssay: copied definitions name a package's symbols as the code does, without their context"
+]
+
+VerificationTest[
     BuildBlogEssay[ReplaceAll[fixtureEssay, essayDefinition["unused", "x"] -> RowBox[{"unused", "[", "["}]], "HTML"] // StringQ,
     True,
     {BuildBlogEssay::helper},

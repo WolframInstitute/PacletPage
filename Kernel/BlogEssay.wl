@@ -245,14 +245,17 @@ essaySourceText[Cell[t_, ___]] := essayPlain[essayText[t]];
 (* the context the code is read in; a page has one of its own, so that removing it takes nobody's symbols *)
 $essayContext = "BlogEssayCode`";
 
-(* the packages the preludes load, where they are installed. Code is read with them on the context
-   path, so a definition in an icon names their symbols in full: it means the same whether what
-   reads the pasted cell makes its symbols before or after the package is loaded *)
+(* the packages the preludes load, where they are installed, in the order they load them. Code is
+   read and written with them on the context path as a notebook has them after the preludes: the
+   last loaded first, before System`. A notebook evaluates the preludes' lines of a pasted cell
+   before it reads the lines after them, so a definition in an icon names their symbols as the code
+   does, without their contexts *)
 $essayPackages = {};
 essayPackages[preludes_List] := Select[
-    Union[Cases[preludes[[All, All, 2]], HoldPattern[Needs[c_String, ___]] :> c, Infinity]],
+    DeleteDuplicates[Cases[preludes[[All, All, 2]], HoldPattern[Needs[c_String, ___]] :> c, Infinity]],
     Function[c, Block[{$ContextPath = {"System`"}, $Context = $essayContext}, Quiet[Needs[c]]]; Names[c <> "*"] =!= {}]
 ];
+essayContextPath[] := Join[Reverse[$essayPackages], {"System`", $essayContext}];
 
 (* the top expressions of a cell, each {boxes, held expression, the names it defines, the names it uses} *)
 essayStatements[Cell[BoxData[b_], ___]] := Catenate[essayStatement /@ essayLines[b]];
@@ -296,7 +299,7 @@ essayBlankQ[s_String] := StringMatchQ[s, WhitespaceCharacter ...];
 essayStatement[b_] := With[{held = essayHeld[b]},
     If[held === $Failed, {$Failed}, {b, #, essayDefines[#], essayNames[#]} & /@ essaySplit[held]]
 ];
-essayHeld[b_, form_ : StandardForm] := Block[{$Context = $essayContext, $ContextPath = Join[{"System`"}, $essayPackages, {$essayContext}]},
+essayHeld[b_, form_ : StandardForm] := Block[{$Context = $essayContext, $ContextPath = essayContextPath[]},
     Replace[Quiet[ToExpression[b, form, HoldComplete]], Except[_HoldComplete] -> $Failed]
 ];
 (* the statements of a line, without the empty ones that comments and closing semicolons leave *)
@@ -366,7 +369,7 @@ essayClipboard[code_List, input_Cell, preludes_List, statements_List] := Module[
         essayLines[First[First[input]]]
     ];
     With[{cell = Cell[BoxData[Riffle[lines, "\n"]], "Input"]},
-        Block[{$Context = $essayContext, $ContextPath = {"System`", $essayContext}},
+        Block[{$Context = $essayContext, $ContextPath = essayContextPath[]},
             ToString[cell, InputForm, CharacterEncoding -> "ASCII", PageWidth -> Infinity]
         ]
     ]
