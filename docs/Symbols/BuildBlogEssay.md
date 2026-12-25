@@ -82,6 +82,26 @@ Remove the page:
 DeleteFile[page]
 ```
 
+A longer essay, with a wide picture under the title, a notice, three sections and definitions that its pictures share, makes a page that a browser shows like this:
+
+![The top of a page made by BuildBlogEssay from a sample essay: a bar with the contents menu and the title, a notice, the title in red, the date, a wide picture, a note that a click on a diagram copies its code, and the first section with its text and a picture](Images/BlogEssay-Page.png)
+
+The contents menu lists the sections, and a click on one goes there:
+
+![The contents menu opened under the bar at the top, listing Top and the three sections of the essay](Images/BlogEssay-Menu.png)
+
+On a narrow screen, such as a phone's, the column takes the whole width:
+
+![The same page 500 points wide: the notice, the title, the wide picture and the text fill the screen](Images/BlogEssay-Narrow.png)
+
+A pointer over a picture says that a click copies its code:
+
+![A picture of rule 30 from a single cell, with the label Copy code to clipboard above it](Images/BlogEssay-Copy.png)
+
+Pasted into a notebook, the copied cell has the definitions the picture uses in one icon, and then the code of the picture, so that it evaluates in a new notebook:
+
+![An input cell with an icon labeled definitions, followed by the code that draws rule 30 with the function the definitions make](Images/BlogEssay-Cell.png)
+
 ## Scope
 
 Render a markdown file. The page is written beside it, as `Essay.html`:

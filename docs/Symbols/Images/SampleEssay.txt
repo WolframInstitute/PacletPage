@@ -1,0 +1,60 @@
+---
+Template: BlogEssay
+Title: "Simple Rules, Many Patterns"
+Date: A sample essay
+Description: A sample essay, made into one page by BuildBlogEssay
+Notice: "**A sample page.** BuildBlogEssay made it from one markdown file, and a click on any picture copies the code that draws it."
+---
+
+```wl
+#| role: helper
+pattern[n_, t_ : 40] := ArrayPlot[CellularAutomaton[n, {{1}, 0}, t], Frame -> False, ImageSize -> 150,
+  PlotLabel -> Style[Row[{"rule ", n}], 11, FontFamily -> "Helvetica", GrayLevel[0.3]]]
+```
+
+```wl
+#| figure: hero
+#| alt: A wide strip of black and white cells made by rule 30 from a random row, with triangles of every size
+SeedRandom[30]; ArrayPlot[CellularAutomaton[30, RandomInteger[1, 600], 150], Frame -> False, ImageSize -> 655]
+```
+
+## A Rule for Every Cell
+
+Take a row of cells, each of them black or white. At every step, each cell looks at itself and at its two neighbors, and a rule says what color it gets next. Three cells can be colored in eight ways, so a rule is just a choice of eight colors. Here is the one that is called rule 30:
+
+```wl
+#| figure: rule
+#| alt: The eight ways to color three cells, each with the color it gives to the middle cell on the next step
+RulePlot[CellularAutomaton[30]]
+```
+
+Start from a single black cell, and draw each step below the one before:
+
+```wl
+#| figure: start
+#| alt: Rule 30 from a single black cell for 40 steps
+pattern[30]
+```
+
+## Eight Rules Side by Side
+
+Changing the eight colors changes everything. Some rules make nested triangles, some make nothing much at all, and some, like rule 30, make patterns that never seem to repeat:
+
+```wl
+#| figure: eight
+#| alt: Eight small pictures of the rules 18, 22, 30, 45, 60, 90, 110 and 150, each from a single black cell
+GraphicsGrid[Partition[pattern /@ {18, 22, 30, 45, 60, 90, 110, 150}, 4], ImageSize -> 640]
+```
+
+## Counting the Black Cells
+
+One way to tell these patterns apart is to count. For rule 90 the number of black cells at each step is always a power of two. For rule 30 it grows, but with no pattern one can see:
+
+```wl
+#| figure: counts
+#| alt: The number of black cells at each of 100 steps, irregular for rule 30 and jumping between powers of two for rule 90
+ListLinePlot[Table[Total /@ CellularAutomaton[n, {{1}, 0}, 100], {n, {30, 90}}], PlotLegends -> {"rule 30", "rule 90"},
+ AxesLabel -> {"step", "black cells"}, ImageSize -> 480]
+```
+
+Every picture on this page is made by the code that a click on it copies, so one can paste it into a notebook, change a number, and see what happens.
