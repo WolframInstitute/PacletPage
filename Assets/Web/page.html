@@ -116,7 +116,7 @@
   if (definitionPage && !C.definition) { fail('This page could not be loaded.'); return; }
   var hasSource = C.viewSource !== false && !!(C.source || definitionPage);
   if (!hasSource) view = 'built';
-  var nbURL = view === 'source' ? sourceURL : (definitionPage ? (C.release ? C.definition : C.resource) : C.notebooks + nb),
+  var nbURL = view === 'source' ? sourceURL : (definitionPage ? C.resource : C.notebooks + nb),
       staticURL = nbURL.replace('/obj/', '/statichtml/') + '?maxwaitmillis=8000&width=' + w,
       viewLabel = view === 'source' ? 'authoring notebook' : 'built page';
 
@@ -258,7 +258,7 @@
       if (d && d.head) setNotebookDark(d.body, themeIsDark());
     } catch (e) {}
   }
-  if (definitionPage && view === 'built' && !C.release) {
+  if (definitionPage && view === 'built') {
     var resourceFrame = document.getElementById('resource-frame');
     if (window.MutationObserver) {
       new MutationObserver(function () { resourceTheme(resourceFrame); })

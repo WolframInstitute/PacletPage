@@ -103,7 +103,7 @@
   }
 
   function setTwin(id) {
-    if (C.release && resLink && id) { resLink.href = C.docBase + notebookOf(id); return; }
+    if (C.release && resLink && id && id.indexOf('resource/') !== 0) { resLink.href = C.docBase + notebookOf(id); return; }
     if (resLink) resLink.href = id ? publishedURL(id) : C.resource;
   }
 
