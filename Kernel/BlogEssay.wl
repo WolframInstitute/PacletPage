@@ -276,15 +276,48 @@ essayDefinitions[_] := {};
    what is typed, and a row with other boxes in it is split where its lines end *)
 essayLines[b_List] := DeleteCases[Flatten[b], _String?essayBlankQ];
 essayLines[b : RowBox[row_List]] /; ! FreeQ[b, _String?(StringMatchQ[#, "\n" ..] &)] := With[{code = essayCode[b]},
-    Replace[
-        If[StringQ[code], Quiet[UsingFrontEnd[FrontEndExecute[FrontEnd`UndocumentedTestFEParserPacket[code, True]]]], None],
-        {
-            {BoxData[parsed_], ___} :> DeleteCases[Flatten[{parsed}], _String?essayBlankQ],
-            _ :> essayRows[b]
-        }
-    ]
+    Replace[If[StringQ[code], essayTextLines[code], None], None :> essayRows[b]]
 ];
 essayLines[b_] := {b};
+
+(* the lines of code that is only text: its top expressions, each parsed as the front end parses what
+   is typed, and the comments between them, which that parse leaves out. A comment after the end of an
+   expression stays on its line; one inside an expression is left out *)
+essayTextLines[code_String] := Module[{tree, parts},
+    Quiet[Needs["CodeParser`"]];
+    tree = Quiet[CodeParser`CodeConcreteParse[code, "SourceConvention" -> "SourceCharacterIndex"]];
+    If[ ! MatchQ[tree, _[_, _List, ___]] || ! FreeQ[tree, _CodeParser`ErrorNode | _CodeParser`SyntaxErrorNode | _CodeParser`GroupMissingCloserNode | _CodeParser`UnterminatedGroupNode],
+        Return[None]
+    ];
+    parts = essayTextPart[code, #] & /@ DeleteCases[tree[[2]], CodeParser`LeafNode[_, _String?essayBlankQ, ___]];
+    If[MemberQ[parts, None] || parts === {}, None, Catenate[parts]]
+];
+essayTextPart[_, CodeParser`LeafNode[Token`Comment, c_String, ___]] := {essayComment[c]};
+essayTextPart[code_, node_] := Module[{ends, trailing, boxes},
+    ends = Cases[node, CodeParser`LeafNode[t_, s_String, a_Association] /; t =!= Token`Comment && ! StringMatchQ[s, WhitespaceCharacter ... | ";"] :> a[CodeParser`Source][[2]], Infinity];
+    trailing = Cases[node, CodeParser`LeafNode[Token`Comment, c_String, a_Association] /; a[CodeParser`Source][[1]] > Max[ends] :> c, Infinity];
+    boxes = Replace[
+        Quiet[UsingFrontEnd[FrontEndExecute[FrontEnd`UndocumentedTestFEParserPacket[StringTake[code, Last[node][CodeParser`Source]], True]]]],
+        {{BoxData[parsed_], ___} :> DeleteCases[Flatten[{parsed}], _String?essayBlankQ], _ -> {}}
+    ];
+    Which[
+        boxes === {}, None,
+        trailing === {}, boxes,
+        True, Append[Most[boxes], RowBox[Join[{Last[boxes]}, Catenate[{" ", essayComment[#]} & /@ trailing]]]]
+    ]
+];
+essayComment[c_String] := RowBox[{"(*", " ", StringTrim[StringTake[c, {3, -3}]], " ", "*)"}];
+
+(* the names of code in the comments of lines: code left in a comment, such as a long computation of
+   the data a picture is given, runs once its comment marks are taken away, so the definitions it uses
+   are copied too. A comment is taken for code when it parses and has a bracket, an equals sign, an @ or
+   an arrow, which words seldom have *)
+essayCommentNames[lines_List] := Union @@ Cases[lines, c : RowBox[{"(*", ___, "*)"}] :> With[{text = essayCode[c]},
+    If[ StringQ[text] && StringContainsQ[text, "[" | "=" | "@" | "->"],
+        Replace[essayHeld[StringTake[text, {3, -3}], InputForm], {held_HoldComplete :> essayNames[held], _ -> {}}],
+        {}
+    ]
+], {0, Infinity}];
 (* a row of lines has one box between its line ends, where an expression that goes on over a line has
    several; after a comment the lines that follow are such a row inside the first *)
 essayRows[b : RowBox[row_List]] := With[{lines = DeleteCases[SplitBy[row, essayLineEndQ], {_?essayLineEndQ, ___}]},
@@ -357,8 +390,8 @@ essayInstallIcon[x_] := With[{held = essayHeld[x]},
     With[{name = FirstCase[held, s_String :> Last[StringSplit[s, "/"], s], None, Infinity]}, If[StringQ[name], essayIcon[held, name], x]]
 ];
 
-essayClipboard[code_List, input_Cell, preludes_List, statements_List] := Module[{names, needed, lines},
-    names = Union @@ code[[All, 4]];
+essayClipboard[code_List, input_Cell, preludes_List, statements_List] := Module[{names, needed, lines, own = essayLines[First[First[input]]]},
+    names = Union[Union @@ code[[All, 4]], essayCommentNames[own]];
     needed = essayNeeded[names, statements];
     names = Union[names, Sequence @@ needed[[All, 4]]];
     lines = Join[
@@ -366,7 +399,7 @@ essayClipboard[code_List, input_Cell, preludes_List, statements_List] := Module[
         If[ needed === {}, {},
             {RowBox[{essayIcon[Replace[Flatten[HoldComplete @@ needed[[All, 2]], 1, HoldComplete], HoldComplete[d___] :> HoldComplete[CompoundExpression[d, Null]]], "definitions"], ";"}]}
         ],
-        essayLines[First[First[input]]]
+        own
     ];
     With[{cell = Cell[BoxData[Riffle[lines, "\n"]], "Input"]},
         Block[{$Context = $essayContext, $ContextPath = essayContextPath[]},

@@ -151,6 +151,36 @@ VerificationTest[
     TestID -> "BlogEssay: the lines of a cell are read one by one, also after a comment"
 ]
 
+(* code of text only, as MarkdownToNotebook makes it, with code in a comment before it and a note after a line *)
+VerificationTest[
+    With[{copied = StringReplace[
+            First @ StringCases[
+                BuildBlogEssay[Notebook[{
+                    essayInput[RowBox[{essayDefinition["halve", RowBox[{"x", "/", "2"}]], "\n", essayDefinition["unseen", "x"]}], InitializationCell -> True, essayRole["Helper"]],
+                    Cell[CellGroupData[{essayInput[RowBox[{
+                        RowBox[{"(*", " ", RowBox[{"a", " ", "slow", " ", "way"}], " ", "*)"}], "\n",
+                        RowBox[{"(*", " ", RowBox[{"slow", "=", RowBox[{"halve", "@", "84"}]}], " ", "*)"}], "\n",
+                        RowBox[{RowBox[{RowBox[{"slow", "=", "42"}], ";"}], " ", RowBox[{"(*", " ", RowBox[{"the", " ", "answer"}], " ", "*)"}]}], "\n",
+                        RowBox[{"slow", "+", "1"}]
+                    }], essayRole["Figure"]], essayOutput["forty-three"]}, Open]]
+                }], "HTML"],
+                "data-code=\"" ~~ code : Except["\""] .. ~~ "\"" :> code
+            ],
+            {"&quot;" -> "\"", "&lt;" -> "<", "&gt;" -> ">", "&amp;" -> "&", "&#39;" -> "'"}
+        ]},
+        {
+            StringContainsQ[copied, #] & /@ {"halve[x_]", "unseen", "a slow way", "the answer"},
+            Block[{$Context = "EssayTestComments`", $ContextPath = {"System`", "EssayTestComments`"}},
+                With[{lines = DeleteCases[First @ First @ ToExpression[copied, InputForm], "\n"]},
+                    {Length[lines], Last[ToExpression[#, StandardForm] & /@ lines]}
+                ]
+            ]
+        }
+    ],
+    {{True, False, True, True}, {5, 43}},
+    TestID -> "BlogEssay: comments in code of text stay, and code in a comment has the definitions it uses"
+]
+
 VerificationTest[
     With[{html = BuildBlogEssay[Notebook[Cell[#, "Section"] & /@ {"Top", "A", "A", "A 2", "\[CapitalPi]", "\[CapitalPi]"}], "HTML"]},
         {StringCases[html, "<h2 id=\"" ~~ Shortest[id___] ~~ "\"" :> id], StringCases[html, "<li><a href=\"#" ~~ Shortest[id___] ~~ "\"" :> id]}

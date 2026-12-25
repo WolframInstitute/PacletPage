@@ -38,6 +38,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 - A prelude that loads a package is copied only with code that uses a symbol of that package. A package that is not installed where the page is made cannot be asked, and its prelude is copied with every picture.
 - Definitions made in a picture's own code can be used by the pictures after it, as in a notebook.
+- Comments in a picture's code are copied with it. Code in a comment, such as a long computation of the data that the picture is given, counts as code that the picture uses, so its definitions are copied too and it runs once its comment marks are taken away. A comment is taken for code when it parses and has a bracket, an equals sign, an `@` or an arrow.
 - [BuildBlogEssay]() needs a front end, which draws the pictures.
 
 | | | |
