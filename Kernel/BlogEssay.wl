@@ -179,12 +179,13 @@ essayPlainPart[_] := "";
 
 (* ==================== pictures ==================== *)
 
-(* what an output shows, in light colors on white, with the empty border cut off *)
+(* what an output shows, in light colors on white, with the empty border cut off. The border has no tolerance: with
+   one, BorderDimensions takes a row of pixels that only thin lines cross for empty, and cuts off the root of a tree *)
 essayPicture[BoxData[b_]] := essayPicture[b];
 essayPicture[b_] := With[{im = Quiet @ Rasterize[Style[RawBoxes[b], LightDark -> "Light", ShowStringCharacters -> False], "Image", Background -> White, ImageResolution -> $essayResolution]},
     If[ ! ImageQ[im],
         Message[BuildBlogEssay::raster, Short[b]]; $Failed,
-        ImagePad[im, -Map[Max[0, # - 6] &, BorderDimensions[im, 0.02], {2}]]
+        ImagePad[im, -Map[Max[0, # - 6] &, BorderDimensions[im, 0], {2}]]
     ]
 ];
 

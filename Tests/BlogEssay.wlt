@@ -208,6 +208,15 @@ VerificationTest[
     TestID -> "BlogEssay: a page that cannot be written is reported"
 ]
 
+(* lines that cross only a few pixels of the picture's outer rows and columns are not an empty border: what is
+   left around them is the 6 pixels that the crop leaves *)
+VerificationTest[
+    BorderDimensions[essayPicture[ToBoxes[Graphics[{GrayLevel[0.4], AbsoluteThickness[0.6],
+        Line[{{-1, 7}, {0, 10}, {1, 7}}], Line[{{-60, 0}, {-60, 7}, {60, 7}}]}, ImageSize -> 650, PlotRangePadding -> 2]]], 0],
+    {{6, 6}, {6, 6}},
+    TestID -> "BlogEssay: a picture keeps thin lines at its edges"
+]
+
 VerificationTest[
     BuildBlogEssay["no such file.md"],
     $Failed,
