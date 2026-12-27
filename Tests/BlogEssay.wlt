@@ -120,15 +120,17 @@ VerificationTest[
         ]},
         {
             StringContainsQ[copied, "tripled[tripled[x]]"], StringFreeQ[copied, "BlogEssayTestPackage`tripled"],
-            (* read as a notebook reads the lines after the prelude, with the package on the context path *)
-            Block[{$Context = "EssayTestShort`", $ContextPath = {"BlogEssayTestPackage`", "System`", "EssayTestShort`"}},
-                Last[ToExpression[#, StandardForm] & /@ DeleteCases[First @ First @ First @ ToExpression[copied, InputForm, Hold], "\n"]]
+            (* a notebook reads the whole cell, icons included, before the prelude puts the package on the context path *)
+            With[{cell = Block[{$Context = "EssayTestShort`", $ContextPath = {"System`", "EssayTestShort`"}}, ToExpression[copied, InputForm, Hold]]},
+                Block[{$Context = "EssayTestShort`", $ContextPath = {"BlogEssayTestPackage`", "System`", "EssayTestShort`"}},
+                    Last[ToExpression[#, StandardForm] & /@ DeleteCases[First @ First @ First @ cell, "\n"]]
+                ]
             ],
             Names["EssayTestShort`tripled"]
         }
     ],
     {True, True, 18, {}},
-    TestID -> "BlogEssay: copied definitions name a package's symbols as the code does, without their context"
+    TestID -> "BlogEssay: copied definitions name a package's symbols as the code does, without their context, and are read after the package is loaded"
 ]
 
 VerificationTest[

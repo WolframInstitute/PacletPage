@@ -377,9 +377,17 @@ essayPreludeQ[prelude_List, names_List] := With[{contexts = Union[Cases[prelude[
 essayIcon[HoldComplete[e_], name_String] := Replace[
     ToBoxes[IconizedObject[0, name]],
     InterpretationBox[b_, _, o___] :> With[{shown = b /. {
-            TagBox["Integer", "IconizedItem"] -> TagBox[Replace[HoldComplete[e], {HoldComplete[h_Symbol[___]] :> SymbolName[Unevaluated[h]], _ :> "Expression"}], "IconizedItem"],
+            TagBox["Integer", "IconizedItem"] -> TagBox[Replace[HoldComplete[e], {HoldComplete[h_Symbol[___]] :> SymbolName[Unevaluated[h]], HoldComplete[_String] :> "String", _ :> "Expression"}], "IconizedItem"],
             TagBox["16", "IconizedItem"] -> TagBox[ToString[ByteCount[Unevaluated[e]]], "IconizedItem"]
         }}, InterpretationBox[shown, e, o]]
+];
+(* definitions as text, a statement on each line, for ToExpression: a notebook reads the symbols of an
+   expression in an icon before it evaluates the cell's first line, so a package's symbols would go to
+   Global` before Needs loads it, and it reads some patterns otherwise than the kernel writes them *)
+essayText[statements_List] := With[{text = Block[{$Context = $essayContext, $ContextPath = essayContextPath[]},
+        StringRiffle[StringTake[ToString[#, InputForm, CharacterEncoding -> "ASCII", PageWidth -> Infinity], {14, -2}] & /@ statements, {"", ";\n", ";"}]
+    ]},
+    HoldComplete[text]
 ];
 (* what a prelude installs, as an icon named after it *)
 essayIconized[b_] := b /. RowBox[{"PacletInstall", "[", arg_, "]"}] :> RowBox[{"PacletInstall", "[", Replace[arg, {
@@ -398,7 +406,7 @@ essayClipboard[code_List, input_Cell, preludes_List, statements_List] := Module[
     lines = Join[
         Catenate[(essayIconized /@ DeleteDuplicates[#[[All, 1]]]) & /@ Select[preludes, essayPreludeQ[#, names] &]],
         If[ needed === {}, {},
-            {RowBox[{essayIcon[Replace[Flatten[HoldComplete @@ needed[[All, 2]], 1, HoldComplete], HoldComplete[d___] :> HoldComplete[CompoundExpression[d, Null]]], "definitions"], ";"}]}
+            {RowBox[{RowBox[{"ToExpression", "[", essayIcon[essayText[needed[[All, 2]]], "definitions"], "]"}], ";"}]}
         ],
         own
     ];

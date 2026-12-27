@@ -23,7 +23,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 - *source* can be a `.md` file with the frontmatter `Template: BlogEssay`, a `.nb` file, or a `Notebook` expression.
 - The page is one file: its style, script and pictures are inside it, so it can be opened from disk, sent, or put on any web server.
 - The page has a contents menu made from the sections, the title, the date, the author, a notice if the frontmatter has one, and one column of text with pictures.
-- A click on a picture copies a notebook cell with the code that makes it. The cell starts with the preludes the code needs, has the definitions it uses folded into one icon, and ends with the code of the picture, so it evaluates in a new notebook.
+- A click on a picture copies a notebook cell with the code that makes it. The cell starts with the preludes the code needs, has the definitions it uses folded into one icon, and ends with the code of the picture, so it evaluates in a new notebook. The icon holds the definitions as text, which `ToExpression` reads after the preludes have loaded their packages.
 - What a code block is for is set by its options in the markdown:
 
 | | |
