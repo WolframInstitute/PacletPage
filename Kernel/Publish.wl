@@ -1832,10 +1832,10 @@ displayLabels[nb_] := Cases[nb,
 editDisplayText[text_, original_, shown_] := Module[{changes, rules, edited},
     changes = DeleteDuplicates[Select[Transpose[{displayLabels[original], displayLabels[shown]}],
         First[#] =!= Last[#] &]];
-    rules = Flatten[Map[Function[pair, With[{old = ToString[First[pair], InputForm], new = ToString[Last[pair], InputForm]},
+    rules = Map[Function[pair, With[{old = ToString[First[pair], InputForm], new = ToString[Last[pair], InputForm]},
         With[{pad = StringRepeat[" ", Length[StringToByteArray[old, "UTF-8"]] - Length[StringToByteArray[new, "UTF-8"]]]},
-            (# <> old -> # <> pad <> new) & /@ {"Cell[", "TextData["}
-        ]]], changes]];
+            (prefix : (("Cell[" | "TextData[") ~~ WhitespaceCharacter...)) ~~ old :> prefix <> pad <> new
+        ]]], changes];
     edited = StringReplace[text, rules];
     If[edited =!= text && parseHeldNotebook[edited] === shown, edited, $Failed]
 ];
@@ -1884,7 +1884,7 @@ contentKey[file_String] := Module[{text, held, key, version},
                 StartOfLine ~~ "(* PacletPage display " ~~ (v : DigitCharacter..) ~~ " *)" :> v, 1];
             (* Padded strings identify a distinct layout without adding bytes
                to the front end's file or shifting its cache. *)
-            If[version === {} && StringContainsQ[text, RegularExpression["(?:Cell|TextData)\\[ {2,}\""]],
+            If[version === {} && StringContainsQ[text, RegularExpression["(?:Cell|TextData)\\[\\s* {2,}\""]],
                 version = {"padded-1"}];
             Return[If[version === {}, key, digest[{"Display", First[version], key}]]]
         ]

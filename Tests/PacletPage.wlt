@@ -2029,10 +2029,30 @@ VerificationTest[
 ]
 
 VerificationTest[
+    Module[{dir = CreateDirectory[], file, source, expected, key},
+        WithCleanup[
+            file = FileNameJoin[{dir, "Wrapped.nb"}];
+            source = "Notebook[{Cell[BoxData[TemplateBox[{Cell[TextData[\n    \"21. The Universality of Rules\"]], " <>
+                "\"paclet:P/tutorial/Rules\"}, \"RefLink\"]], \"RelatedTutorials\"]}]";
+            expected = StringReplace[source, "\"21. " -> "    \""];
+            Export[file, StringToByteArray[source, "UTF-8"], "Binary"];
+            stripNotebookTitleFile[file, "ref"] &&
+                ReadByteArray[file] === StringToByteArray[expected, "UTF-8"] &&
+                (key = contentKey[file]; key =!= digest[withoutNoise[heldNotebook[file]]]) &&
+                stripNotebookTitleFile[file, "ref"] && contentKey[file] === key &&
+                ReadByteArray[file] === StringToByteArray[expected, "UTF-8"],
+            DeleteDirectory[dir, DeleteContents -> True]
+        ]
+    ],
+    True,
+    TestID -> "Publish: keep the line break and indentation before a numbered related label"
+]
+
+VerificationTest[
     Module[{file = CreateTemporary[], read, expected},
         WithCleanup[
-            (* Force the writer fallback with whitespace before the title. *)
-            Export[file, "Notebook[{Cell[\n\"01. Example\", \"Title\"], Cell[BoxData[InterpretationBox[\"badge\", WolframInstitute`PacletPage`Private`file$]], \"Input\"]}]", "Text"];
+            (* Force the writer fallback with a comment before the title. *)
+            Export[file, "Notebook[{Cell[(* heading *)\"01. Example\", \"Title\"], Cell[BoxData[InterpretationBox[\"badge\", WolframInstitute`PacletPage`Private`file$]], \"Input\"]}]", "Text"];
             read[] := Block[{$Context = "DisplayReader`", $ContextPath = {"System`"}}, heldNotebook[file]];
             expected = shownNotebookTitle[read[], "tutorial"];
             Block[{$Context = "WolframInstitute`PacletPage`Private`"},
