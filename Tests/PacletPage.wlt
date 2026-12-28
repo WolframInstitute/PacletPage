@@ -1975,6 +1975,93 @@ VerificationTest[
 ]
 
 VerificationTest[
+    Module[{file = CreateTemporary[], text = StringRepeat["\[Beta]\[Gamma]\:6f22", 120], input, expected, hash},
+        WithCleanup[
+            input = "Notebook[{Cell[\"02. Title\", \"Title\"], Cell[\"" <> text <> "\", \"Text\"]}]";
+            Export[file, StringToByteArray[input, "UTF-8"], "Binary"];
+            expected = With[{label = text}, HoldComplete[Notebook[{Cell["Title", "Title"], Cell[label, "Text"]}]]];
+            {
+                stripNotebookTitleFile[file, "tutorial"],
+                DeleteCases[ToExpression[ByteArrayToString[ReadByteArray[file], "UTF-8"], InputForm, HoldComplete], Null] === expected,
+                (hash = FileHash[file]; stripNotebookTitleFile[file, "tutorial"] && FileHash[file] === hash)
+            },
+            DeleteFile[file]
+        ]
+    ],
+    {True, True, True},
+    TestID -> "Publish: title stripping preserves UTF-8 across W15 line boundaries and a second pass leaves the bytes alone"
+]
+
+VerificationTest[
+    Module[{dir = CreateDirectory[], file, legacy, keys, existing = <|"A.nb" -> True|>},
+        WithCleanup[
+            file = FileNameJoin[{dir, "A.nb"}];
+            Put[Notebook[{Cell["Example", "Title"]}], file];
+            legacy = contentKey[file];
+            Put[Notebook[{Cell["01. Example", "Title"]}], file];
+            stripNotebookTitleFile[file, "tutorial"];
+            keys = <|"A.nb" -> contentKey[file]|>;
+            {legacy === digest[withoutNoise[heldNotebook[file]]],
+             changedFiles[keys, existing, <|"A.nb" -> legacy|>],
+             changedFiles[keys, existing, keys],
+             Block[{$displaySerializationVersion = 99}, contentKey[file] === keys["A.nb"]]},
+            DeleteDirectory[dir, DeleteContents -> True]
+        ]
+    ],
+    {True, {"A.nb"}, {}, True},
+    TestID -> "Publish: a rewritten display refreshes once despite identical held content and retains its writer version"
+]
+
+VerificationTest[
+    Module[{file = CreateTemporary[], source, expected},
+        WithCleanup[
+            source = "(*CacheID: 234*)\nNotebook[{\nCell[\"45. Computational Certificates\", \"Title\"],\n" <>
+                "Cell[BoxData[TemplateBox[{Cell[TextData[\"2. Other\"]], \"paclet:P/tutorial/T\"}, \"RefLink\"]], \"RelatedTutorials\"]},\n" <>
+                "WindowTitle->\"45. Computational Certificates\"]\n(* End of internal cache information *)\n";
+            expected = StringReplace[source, {"Cell[\"45. " -> "Cell[    \"", "TextData[\"2. " -> "TextData[   \""}];
+            Export[file, StringToByteArray[source, "UTF-8"], "Binary"];
+            stripNotebookTitleFile[file, "tutorial"] && ReadByteArray[file] === StringToByteArray[expected, "UTF-8"],
+            DeleteFile[file]
+        ]
+    ],
+    True,
+    TestID -> "Publish: keep front-end bytes and offsets outside numbered heading and related link prefixes"
+]
+
+VerificationTest[
+    Module[{file = CreateTemporary[], read, expected},
+        WithCleanup[
+            (* Force the writer fallback with whitespace before the title. *)
+            Export[file, "Notebook[{Cell[\n\"01. Example\", \"Title\"], Cell[BoxData[InterpretationBox[\"badge\", WolframInstitute`PacletPage`Private`file$]], \"Input\"]}]", "Text"];
+            read[] := Block[{$Context = "DisplayReader`", $ContextPath = {"System`"}}, heldNotebook[file]];
+            expected = shownNotebookTitle[read[], "tutorial"];
+            Block[{$Context = "WolframInstitute`PacletPage`Private`"},
+                stripNotebookTitleFile[file, "tutorial"]] && read[] === expected,
+            DeleteFile[file]
+        ]
+    ],
+    True,
+    TestID -> "Publish: a fresh reader sees the original qualified symbol inside a rewritten badge"
+]
+
+VerificationTest[
+    Module[{nb, expected, related},
+        related[a_, b_] := HoldComplete[Notebook[{
+            Cell[TextData[{TemplateBox[{Cell[TextData[a]], "paclet:Pub/P/tutorial/GettingStarted"}, "RefLinkPlain"]}], "RelatedTutorials"],
+            Cell[BoxData[TemplateBox[{Cell[TextData[b]], {URL["https://example.org/Documentation/guide/G.html"], None},
+                "https://example.org/Documentation/guide/G.html"}, "HyperlinkTemplate"]], "RelatedGuidesSection"],
+            Cell[BoxData[TemplateBox[{Cell[TextData["02. Keep"]], "paclet:Pub/P/ref/F"}, "RefLink"]], "RelatedTutorials"],
+            Cell[BoxData[TemplateBox[{Cell[TextData["03. Keep"]], "paclet:Pub/P/tutorial/T"}, "RefLink"]], "Text"]
+        }, TaggingRules -> {"title" -> "01. Getting Started"}]];
+        nb = related["01. Getting Started", "13. Machine Learning"];
+        expected = related["Getting Started", "Machine Learning"];
+        shownNotebookTitle[nb, #] === expected & /@ {"ref", "tutorial", "guide"}
+    ],
+    {True, True, True},
+    TestID -> "Publish: only related tutorial and guide labels lose ordering prefixes in native and embedded links"
+]
+
+VerificationTest[
     Module[{dir = CreateDirectory[], relative = FileNameJoin[{"tutorial", "Discovery.nb"}], file, uploaded = {}, records = <||>, run},
         WithCleanup[
             file = FileNameJoin[{dir, relative}];

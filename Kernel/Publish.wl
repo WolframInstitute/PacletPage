@@ -1758,11 +1758,11 @@ replaceDocumentation[dir_String, root_CloudObject, permissions_] := Module[
     If[ existing === $Failed,
         Throw[cloudWriteFailureObject["the listing of the deployed documentation, " <> First[target] <> ", failed", "CloudObjects"], "cloudwrite"]];
     (* The resource deploy has already made its temporary display notebooks and renamed them
-       under guide/ and tutorial/. Hash the titles the cloud will actually show. *)
+       by kind. Hash the headings and related links the cloud will actually show. *)
     If[ TrueQ[Lookup[Replace[$publishedShellOptions, Except[_Association] -> <||>], "StripTitleNumbers", True]],
         Scan[
             Function[path, With[{kind = First[FileNameSplit[path]]},
-                If[ MemberQ[{"guide", "tutorial"}, kind] && FileExtension[path] === "nb",
+                If[ MemberQ[{"guide", "tutorial", "ref"}, kind] && FileExtension[path] === "nb",
                     If[ ! stripNotebookTitleFile[FileNameJoin[{dir, path}], kind],
                         Throw[cloudWriteFailureObject["Could not prepare the heading in " <> path, "Write"], "cloudwrite"]]
                 ]
@@ -1810,20 +1810,63 @@ changedFiles[keys_Association, existing_Association, record_Association] :=
 
 (* a notebook file's expressions, parsed but not evaluated, without the Null that Wolfram 15 gives
    for each comment or blank line before or between them and other kernels do not *)
-heldNotebook[file_String] := Replace[ToExpression[ReadString[file], InputForm, HoldComplete], held_HoldComplete :> DeleteCases[held, Null]];
+notebookText[file_String] := Check[ByteArrayToString[ReadByteArray[file], "UTF-8"], $Failed];
+heldNotebook[file_String] := parseHeldNotebook[notebookText[file]];
+parseHeldNotebook[text_String] :=
+    Replace[ToExpression[text, InputForm, HoldComplete], held_HoldComplete :> DeleteCases[held, Null]];
+parseHeldNotebook[_] := $Failed;
 
-stripNotebookTitleFile[file_String, kind_String] := Module[{original = heldNotebook[file], shown, stream},
+(* A display can parse identically before and after a serialization fix.
+   Mark only rewritten notebooks so their upload keys change once, including
+   when the display was prepared in another kernel. Bump on writer changes. *)
+$displaySerializationVersion = 5;
+$displayHeader := "(* Content-type: application/vnd.wolfram.mathematica *)\n\n(* Wolfram Notebook File *)\n\n" <>
+    "(* PacletPage display " <> ToString[$displaySerializationVersion] <> " *)\n\n";
+
+(* Preserve the front end's line breaks, caches and byte offsets. Move the
+   width of each removed number before the opening quote. A literal can also
+   occur in another cell, so check the entire result before accepting it. *)
+displayLabels[nb_] := Cases[nb,
+    Cell[s_String, "GuideTitle" | "Title" | "TechNoteTitle", ___] | TextData[s_String] :> s, Infinity];
+
+editDisplayText[text_, original_, shown_] := Module[{changes, rules, edited},
+    changes = DeleteDuplicates[Select[Transpose[{displayLabels[original], displayLabels[shown]}],
+        First[#] =!= Last[#] &]];
+    rules = Flatten[Map[Function[pair, With[{old = ToString[First[pair], InputForm], new = ToString[Last[pair], InputForm]},
+        With[{pad = StringRepeat[" ", Length[StringToByteArray[old, "UTF-8"]] - Length[StringToByteArray[new, "UTF-8"]]]},
+            (# <> old -> # <> pad <> new) & /@ {"Cell[", "TextData["}
+        ]]], changes]];
+    edited = StringReplace[text, rules];
+    If[edited =!= text && parseHeldNotebook[edited] === shown, edited, $Failed]
+];
+
+(* Parse and write as a fresh notebook reader. In a package context Write can
+   abbreviate private symbols and a same-context read will hide the loss. *)
+stripNotebookTitleFile[file_String, kind_String] := Block[{$Context = "Global`", $ContextPath = {"System`"}},
+    writeDisplayNotebook[file, kind, notebookText[file]]];
+
+writeDisplayNotebook[file_, kind_, text_] := Module[{original = parseHeldNotebook[text], shown, stream, edited},
+    If[! MatchQ[original, HoldComplete[_Notebook]], Return[False]];
     shown = shownNotebookTitle[original, kind];
     If[shown === original, Return[True, Module]];
-    stream = OpenWrite[file, CharacterEncoding -> "UTF-8"];
+    edited = editDisplayText[text, original, shown];
+    If[StringQ[edited],
+        stream = OpenWrite[file, BinaryFormat -> True];
+        If[! MatchQ[stream, _OutputStream], Return[False, Module]];
+        Return[Check[
+            WithCleanup[BinaryWrite[stream, StringToByteArray[edited, "UTF-8"]], Close[stream]];
+            notebookText[file] === edited, False], Module]];
+    (* W15 can insert a continuation between bytes of a UTF-8 character.
+       Disable wrapping and verify the held display before allowing upload. *)
+    stream = OpenWrite[file, CharacterEncoding -> "UTF-8", PageWidth -> Infinity];
     If[! MatchQ[stream, _OutputStream], Return[False, Module]];
     Check[
         WithCleanup[
-            WriteString[stream, "(* Content-type: application/vnd.wolfram.mathematica *)\n\n(* Wolfram Notebook File *)\n\n"];
-            Replace[shown, HoldComplete[nb_Notebook] :> Write[stream, Unevaluated[nb]]];
-            True,
+            WriteString[stream, $displayHeader];
+            Replace[shown, HoldComplete[nb_Notebook] :> Write[stream, Unevaluated[nb]]],
             Close[stream]
-        ],
+        ];
+        heldNotebook[file] === shown,
         False
     ]
 ];
@@ -1831,13 +1874,21 @@ stripNotebookTitleFile[file_String, kind_String] := Module[{original = heldNoteb
 (* A file's content, for telling whether it changed. A notebook's is its expression, parsed but not
    evaluated, without what every build or deploy makes afresh: the random ids of its cells, and of
    the cells the build adds, the times its cells changed, and the time the page was built. *)
-contentKey[file_String] := If[ ToLowerCase[FileExtension[file]] === "nb",
-    With[{held = heldNotebook[file]},
-        If[ MatchQ[held, _HoldComplete],
-            digest[withoutNoise[held]],
-            FileHash[file, "SHA256", "HexString"]
+contentKey[file_String] := Module[{text, held, key, version},
+    If[ToLowerCase[FileExtension[file]] === "nb",
+        text = notebookText[file];
+        held = parseHeldNotebook[text];
+        If[MatchQ[held, _HoldComplete],
+            key = digest[withoutNoise[held]];
+            version = StringCases[StringTake[text, UpTo[180]],
+                StartOfLine ~~ "(* PacletPage display " ~~ (v : DigitCharacter..) ~~ " *)" :> v, 1];
+            (* Padded strings identify a distinct layout without adding bytes
+               to the front end's file or shifting its cache. *)
+            If[version === {} && StringContainsQ[text, RegularExpression["(?:Cell|TextData)\\[ {2,}\""]],
+                version = {"padded-1"}];
+            Return[If[version === {}, key, digest[{"Display", First[version], key}]]]
         ]
-    ],
+    ];
     FileHash[file, "SHA256", "HexString"]
 ];
 

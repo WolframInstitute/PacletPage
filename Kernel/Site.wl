@@ -96,7 +96,27 @@ shownPage[page_] := page;
 
 (* The notebook shown by the site uses the same title as the rail. The original notebook
    and catalog keep the numbered title that determines the order. *)
-shownNotebookTitle[nb_, kind : ("guide" | "tutorial")] := Module[{style, pos, title},
+shownNotebookTitle[nb_, kind_] := shownRelatedTitles[shownHeading[nb, kind]];
+
+(* Related lists use RefLink boxes in a notebook and HyperlinkTemplate after
+   cloud embedding. Replace only the label string, keeping the notebook held. *)
+$relatedTitleStyles = "RelatedTutorials" | "Tutorials" | "GuideTutorial" |
+    "MoreAbout" | "GuideMoreAbout" | "TutorialMoreAbout" | "RelatedTutorialsSection" |
+    "GuideTutorialsSection" | "TechNotesSection" | "RelatedGuidesSection" | "TutorialMoreAboutSection";
+
+shownRelatedTitles[nb_] := Module[{sections, labels},
+    sections = Position[nb, Cell[_, $relatedTitleStyles, ___], Infinity, Heads -> False];
+    If[sections === {}, Return[nb]];
+    labels = Union @@ Map[Function[pos,
+        Join[pos, Rest[#], {1, 1, 1, 1}] & /@ Position[Extract[nb, pos, HoldComplete],
+            TemplateBox[{Cell[TextData[_String], ___], target_String | {URL[target_String], ___}, ___},
+                "RefLinkPlain" | "RefLink" | "HyperlinkTemplate", ___] /;
+                StringContainsQ[target, "/tutorial/" | "/guide/"],
+            Infinity, Heads -> False]], sections];
+    ReplacePart[nb, (# -> strippedTitle[Extract[nb, #]]) & /@ labels]
+];
+
+shownHeading[nb_, kind : ("guide" | "tutorial")] := Module[{style, pos, title},
     style = If[kind === "guide", "GuideTitle", "Title" | "TechNoteTitle"];
     pos = FirstPosition[nb, Cell[_, style, ___], None, Infinity, Heads -> False];
     If[pos === None, Return[nb, Module]];
@@ -108,7 +128,7 @@ shownNotebookTitle[nb_, kind : ("guide" | "tutorial")] := Module[{style, pos, ti
         _ :> nb
     }]
 ];
-shownNotebookTitle[nb_, _] := nb;
+shownHeading[nb_, _] := nb;
 
 (* a page as the rail lists it: an Overview is labelled Overview, since the Overview template titles
    it after the paclet, as its root guide is, unless its title says Overview already *)
