@@ -53,6 +53,9 @@ essayCopied = StringReplace[
     {"&quot;" -> "\"", "&lt;" -> "<", "&gt;" -> ">", "&amp;" -> "&", "&#39;" -> "'"}
 ];
 
+(* the lines of each copied cell, unevaluated *)
+essayCopiedCells[text_String] := Cases[ToExpression[text, InputForm, Hold], Cell[BoxData[b_List], "Input"] :> DeleteCases[b, "\n"], Infinity];
+
 VerificationTest[
     {StringQ[essayHTMLText], Max[ToCharacterCode[essayHTMLText]] < 128, StringCount[essayHTMLText, "<img "], StringFreeQ[essayHTMLText, "src=\"http" | "<link"]},
     {True, True, 3, True},
@@ -91,19 +94,19 @@ VerificationTest[
 ]
 
 VerificationTest[
-    Function[code, StringContainsQ[code, #] & /@ {"PubAbsent", "BlogEssayTestPackage`\\", "double[x_]", "fourfold[x_]", "unused"}] /@ essayCopied,
+    Function[code, StringContainsQ[code, #] & /@ {"PubAbsent", "BlogEssayTestPackage`\\", "double[Pattern[x, Blank[]]]", "fourfold[Pattern[x, Blank[]]]", "unused"}] /@ essayCopied,
     {{True, False, False, False, False}, {True, False, True, True, False}, {True, True, False, False, False}},
     TestID -> "BlogEssay: copied code has the definitions it uses, and the packages it uses or that are not here to ask"
 ]
 
 VerificationTest[
     Block[{$Context = "EssayTest`", $ContextPath = {"System`", "EssayTest`"}},
-        With[{lines = DeleteCases[First @ First @ ToExpression[essayCopied[[2]], InputForm], "\n"]},
-            {Length[lines], Last[ToExpression[#, StandardForm] & /@ Drop[lines, 2]]}
+        With[{cells = essayCopiedCells[essayCopied[[2]]]},
+            {StringStartsQ[essayCopied[[2]], "Cell[CellGroupData[{Cell["], Length /@ cells, Last[ToExpression[#, StandardForm] & /@ Last[cells]]}
         ]
     ],
-    {4, 20},
-    TestID -> "BlogEssay: copied code evaluates, line after line, to the picture's result"
+    {True, {2, 2}, 20},
+    TestID -> "BlogEssay: a click copies a cell that loads the packages and a cell with the definitions and the picture's code, which evaluates to its result"
 ]
 
 VerificationTest[
@@ -120,17 +123,26 @@ VerificationTest[
         ]},
         {
             StringContainsQ[copied, "tripled[tripled[x]]"], StringFreeQ[copied, "BlogEssayTestPackage`tripled"],
-            (* a notebook reads the whole cell, icons included, before the prelude puts the package on the context path *)
-            With[{cell = Block[{$Context = "EssayTestShort`", $ContextPath = {"System`", "EssayTestShort`"}}, ToExpression[copied, InputForm, Hold]]},
-                Block[{$Context = "EssayTestShort`", $ContextPath = {"BlogEssayTestPackage`", "System`", "EssayTestShort`"}},
-                    Last[ToExpression[#, StandardForm] & /@ DeleteCases[First @ First @ First @ cell, "\n"]]
-                ]
+            (* no code in a string: the definition is an expression, which a notebook reads after the cell before it has loaded the package *)
+            StringFreeQ[copied, "ToExpression"],
+            Block[{$Context = "EssayTestShort`", $ContextPath = {"BlogEssayTestPackage`", "System`", "EssayTestShort`"}},
+                Last[ToExpression[#, StandardForm] & /@ Last[essayCopiedCells[copied]]]
             ],
             Names["EssayTestShort`tripled"]
         }
     ],
-    {True, True, 18, {}},
-    TestID -> "BlogEssay: copied definitions name a package's symbols as the code does, without their context, and are read after the package is loaded"
+    {True, True, True, 18, {}},
+    TestID -> "BlogEssay: copied definitions name a package's symbols as the code does, without their context, in a cell after the one that loads the package"
+]
+
+VerificationTest[
+    With[{held = HoldComplete[f[x_, flag : (True | False) : False] := {Join @@ g @@@ x, "a\"b \[Alpha]", 1.5, -x/2, #1 &}]},
+        With[{text = Replace[held, HoldComplete[e_] :> essayCellText[Cell[BoxData[{RowBox[{InterpretationBox["icon", e, Selectable -> False], ";"}]}], "Input"]]]},
+            {StringFreeQ[text, "@" | "|" | ":" | "essayIcon"], Cases[ToExpression[text, InputForm, Hold], InterpretationBox[_, e_, _] :> HoldComplete[e], Infinity] === {held}}
+        ]
+    ],
+    {True, True},
+    TestID -> "BlogEssay: the expression in an icon is written without operators, which a front end may read otherwise than the kernel"
 ]
 
 VerificationTest[
@@ -171,9 +183,9 @@ VerificationTest[
             {"&quot;" -> "\"", "&lt;" -> "<", "&gt;" -> ">", "&amp;" -> "&", "&#39;" -> "'"}
         ]},
         {
-            StringContainsQ[copied, #] & /@ {"halve[x_]", "unseen", "a slow way", "the answer"},
+            StringContainsQ[copied, #] & /@ {"halve[Pattern[x, Blank[]]]", "unseen", "a slow way", "the answer"},
             Block[{$Context = "EssayTestComments`", $ContextPath = {"System`", "EssayTestComments`"}},
-                With[{lines = DeleteCases[First @ First @ ToExpression[copied, InputForm], "\n"]},
+                With[{lines = First[essayCopiedCells[copied]]},
                     {Length[lines], Last[ToExpression[#, StandardForm] & /@ lines]}
                 ]
             ]

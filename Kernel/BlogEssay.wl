@@ -377,17 +377,9 @@ essayPreludeQ[prelude_List, names_List] := With[{contexts = Union[Cases[prelude[
 essayIcon[HoldComplete[e_], name_String] := Replace[
     ToBoxes[IconizedObject[0, name]],
     InterpretationBox[b_, _, o___] :> With[{shown = b /. {
-            TagBox["Integer", "IconizedItem"] -> TagBox[Replace[HoldComplete[e], {HoldComplete[h_Symbol[___]] :> SymbolName[Unevaluated[h]], HoldComplete[_String] :> "String", _ :> "Expression"}], "IconizedItem"],
+            TagBox["Integer", "IconizedItem"] -> TagBox[Replace[HoldComplete[e], {HoldComplete[h_Symbol[___]] :> SymbolName[Unevaluated[h]], _ :> "Expression"}], "IconizedItem"],
             TagBox["16", "IconizedItem"] -> TagBox[ToString[ByteCount[Unevaluated[e]]], "IconizedItem"]
         }}, InterpretationBox[shown, e, o]]
-];
-(* definitions as text, a statement on each line, for ToExpression: a notebook reads the symbols of an
-   expression in an icon before it evaluates the cell's first line, so a package's symbols would go to
-   Global` before Needs loads it, and it reads some patterns otherwise than the kernel writes them *)
-essayText[statements_List] := With[{text = Block[{$Context = $essayContext, $ContextPath = essayContextPath[]},
-        StringRiffle[StringTake[ToString[#, InputForm, CharacterEncoding -> "ASCII", PageWidth -> Infinity], {14, -2}] & /@ statements, {"", ";\n", ";"}]
-    ]},
-    HoldComplete[text]
 ];
 (* what a prelude installs, as an icon named after it *)
 essayIconized[b_] := b /. RowBox[{"PacletInstall", "[", arg_, "]"}] :> RowBox[{"PacletInstall", "[", Replace[arg, {
@@ -399,22 +391,36 @@ essayInstallIcon[x_] := With[{held = essayHeld[x]},
     With[{name = FirstCase[held, s_String :> Last[StringSplit[s, "/"], s], None, Infinity]}, If[StringQ[name], essayIcon[held, name], x]]
 ];
 
-essayClipboard[code_List, input_Cell, preludes_List, statements_List] := Module[{names, needed, lines, own = essayLines[First[First[input]]]},
+(* the copied cells: one with the preludes, then one with the definitions and the code of the picture. A notebook reads
+   all of a cell, icons included, before it evaluates its first line, so a package has to be loaded in a cell before *)
+essayClipboard[code_List, input_Cell, preludes_List, statements_List] := Module[{names, needed, cells, own = essayLines[First[First[input]]]},
     names = Union[Union @@ code[[All, 4]], essayCommentNames[own]];
     needed = essayNeeded[names, statements];
     names = Union[names, Sequence @@ needed[[All, 4]]];
-    lines = Join[
+    cells = Cell[BoxData[Riffle[#, "\n"]], "Input"] & /@ DeleteCases[{
         Catenate[(essayIconized /@ DeleteDuplicates[#[[All, 1]]]) & /@ Select[preludes, essayPreludeQ[#, names] &]],
-        If[ needed === {}, {},
-            {RowBox[{RowBox[{"ToExpression", "[", essayIcon[essayText[needed[[All, 2]]], "definitions"], "]"}], ";"}]}
-        ],
-        own
-    ];
-    With[{cell = Cell[BoxData[Riffle[lines, "\n"]], "Input"]},
-        Block[{$Context = $essayContext, $ContextPath = essayContextPath[]},
-            ToString[cell, InputForm, CharacterEncoding -> "ASCII", PageWidth -> Infinity]
+        Join[
+            If[ needed === {}, {},
+                {RowBox[{essayIcon[Replace[Flatten[HoldComplete @@ needed[[All, 2]], 1, HoldComplete], HoldComplete[d___] :> HoldComplete[CompoundExpression[d, Null]]], "definitions"], ";"}]}
+            ],
+            own
         ]
+    }, {}];
+    Block[{$Context = $essayContext, $ContextPath = essayContextPath[]},
+        essayCellText[Replace[cells, {{cell_} :> cell, _ :> Cell[CellGroupData[cells, Open]]}]]
     ]
+];
+
+(* cells as text to paste. The expressions in icons are written without operators: a front end reads some of them
+   otherwise than the kernel writes them, such as f @@ g @@@ l and x:a | b:c *)
+essayCellText[cell_] := Module[{texts = <||>, text, write},
+    write[args__] := StringTake[ToString[args, CharacterEncoding -> "ASCII", PageWidth -> Infinity], {14, -2}];
+    text = write[
+        HoldComplete[#] &[cell] /. InterpretationBox[b_, e_, o___] :> With[{name = "essayIcon" <> ToString[Length[texts]] <> "$"},
+            texts["\"" <> name <> "\""] = write[FullForm[HoldComplete[e]]]; InterpretationBox[b, name, o] /; True],
+        InputForm
+    ];
+    StringReplace[text, Normal[texts]]
 ];
 
 (* the figures' copied texts, by the place of their block; earlier pictures' definitions count as helpers *)

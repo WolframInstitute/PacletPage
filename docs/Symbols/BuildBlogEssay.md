@@ -23,7 +23,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 - *source* can be a `.md` file with the frontmatter `Template: BlogEssay`, a `.nb` file, or a `Notebook` expression.
 - The page is one file: its style, script and pictures are inside it, so it can be opened from disk, sent, or put on any web server.
 - The page has a contents menu made from the sections, the title, the date, the author, a notice if the frontmatter has one, and one column of text with pictures.
-- A click on a picture copies a notebook cell with the code that makes it. The cell starts with the preludes the code needs, has the definitions it uses folded into one icon, and ends with the code of the picture, so it evaluates in a new notebook. The icon holds the definitions as text, which `ToExpression` reads after the preludes have loaded their packages.
+- A click on a picture copies the code that makes it, as notebook cells. The first has the preludes the code needs, the second the definitions it uses, folded into one icon, and the code of the picture, so they evaluate in a new notebook. A notebook reads all of a cell before it evaluates any of it, which is why the packages are loaded in a cell of their own.
 - What a code block is for is set by its options in the markdown:
 
 | | |
@@ -99,7 +99,7 @@ A pointer over a picture says that a click copies its code:
 
 ![A picture of rule 30 from a single cell, with the label Copy code to clipboard above it](Images/BlogEssay-Copy.png)
 
-Pasted into a notebook, the copied cell has the definitions the picture uses in one icon, and then the code of the picture, so that it evaluates in a new notebook:
+Pasted into a notebook, the copied code has the definitions the picture uses in one icon, and then the code of the picture. Where the code needs a package, a cell before it loads the package:
 
 ![An input cell with an icon labeled definitions, followed by the code that draws rule 30 with the function the definitions make](Images/BlogEssay-Cell.png)
 
