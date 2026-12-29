@@ -21,6 +21,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 - The result includes `"Build"`, `"Resource"`, `"Site"`, `"Check"` and `"Submission"`. A skipped step has result `None`.
 - Use `"DryRun" -> True` to build the documentation, prepare and verify the archive, and inspect the resource metadata. Publication and repository submission are skipped. Code in documentation examples still runs when the documentation is built.
 - `"BuildOptions"` controls conversion to authoring notebooks. `"ResourceOptions"` controls archive preparation and deployment. An `"EvaluationKernel"` in the build options is used for the archive load check unless the resource options specify another.
+- To link to a dependency's documentation site, include `"ResourceOptions" -> {"DependencySites" -> <|"WolframInstitute/PureMath" -> "https://www.wolframcloud.com/obj/wolframinstitute/PureMath"|>}`. The site uses the URL fragment for the page, so links open the page at the top. Redeploy the resource to update links in embedded notebooks.
 - Top-level `"Build" -> False` skips authoring notebook conversion. To reuse a previously built archive, also pass `"Build" -> False` in `"ResourceOptions"`. Deploy-time site options apply to the deployed site. The reused archive retains its recorded settings.
 
 | | | |

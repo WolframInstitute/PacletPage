@@ -2195,9 +2195,10 @@ $guideTreeScript = StringJoin[
    the transforms a completed deploy did not use are deleted. *)
 $transform = None;
 
-newTransform[cache_String, context_, symbolRules_List, pinned_List, kernels_List, dependencies_List : {}] := <|
+newTransform[cache_String, context_, symbolRules_List, pinned_List, kernels_List, dependencies_List : {}, sites_Association : <||>] := <|
     "Cache" -> cache, "Context" -> context, "SymbolRules" -> symbolRules, "PinRules" -> pinned, "Kernels" -> kernels,
     "SymbolNames" -> transformSymbolNames[pinned], "Dependencies" -> dependencies, "DependencyLinks" -> <||>,
+    "DependencyIndex" -> dependencyIndex[KeyTake[sites, dependencies]],
     "Used" -> {}, "Cached" -> 0, "Transformed" -> 0, "Again" -> 0
 |>;
 
@@ -2257,20 +2258,44 @@ transformKey[file_String, type_, options_List, valid_Association] := With[{held 
    The converter links a symbol, guide or tech note that a paclet the documented one depends on has a
    page for to that paclet's page, paclet:<Publisher/Name>/ref/<Symbol> for instance. The stock
    transform makes every link a link into the documented paclet. A link into a dependency leads to the
-   dependency's published page instead: on the account the paclet is deployed to, where a paclet
-   deployed beside it has its pages, or else on the Paclet Repository, whichever has the page. A link
-   to a page published in neither place shows its label alone, as a link to a page the paclet does
-   not have does. *)
+   dependency's configured site when its navigation lists the page, then to the resource on the
+   deployment account, then to the Paclet Repository. An unpublished page shows its label alone. *)
 
-(* a page's links into the dependencies, without their fragments *)
-dependencyRefs[held_HoldComplete, dependencies : {__String}] := Union[
-    StringDelete[#, "#" ~~ ___ ~~ EndOfString] & /@ Cases[held, ref_String /; StringStartsQ[ref, Alternatives @@ Map["paclet:" <> # <> "/" &, dependencies]], Infinity]];
+(* A continued CRLF can leave a newline in the parsed URI on W15. Use the same
+   key for the transform cache and the embedding rule on parallel kernels. *)
+$dependencyRefKey = Function[uri, StringDelete[uri, "\r" | "\n" | ("#" ~~ ___ ~~ EndOfString)]];
+
+dependencyRefs[held_HoldComplete, dependencies : {__String}] := With[
+    {prefix = Alternatives @@ Map["paclet:" <> # <> "/" &, dependencies]},
+    Union @ Select[Cases[held, ref_String /; StringStartsQ[ref, "paclet:"] :> $dependencyRefKey[ref], Infinity],
+        StringStartsQ[#, prefix] &]
+];
 dependencyRefs[_, _] := {};
 
 (* the same, read from a notebook's file without parsing it *)
-dependencyRefsIn[file_String, dependencies : {__String}] := Union @ StringCases[ReadString[file],
+dependencyRefsIn[file_String, dependencies : {__String}] := Union @ StringCases[
+    StringDelete[notebookText[file], "\\" ~~ ("\r\n" | "\n" | "\r")],
     "\"paclet:" ~~ ref : ((Alternatives @@ dependencies) ~~ "/" ~~ Except["\"" | "#" | "\\"] ..) :> "paclet:" <> ref];
 dependencyRefsIn[_, _] := {};
+
+validDependencySitesQ[sites_] := AssociationQ[sites] &&
+    AllTrue[Keys[sites], StringQ[#] && # =!= "" &] &&
+    AllTrue[Values[sites], StringQ[#] && StringMatchQ[#, RegularExpression["https?://[^\\s?#]+"]] &];
+
+(* A fragment is never sent to the server. Check the owning paclet and
+   navigation IDs in the configured shell once per deployment instead. *)
+dependencyIndex[sites_Association] := Association @ Flatten @ KeyValueMap[
+    Function[{name, url}, dependencySiteEntries[name, url, fetchText[url]]], sites];
+
+dependencySiteEntries[name_, url_, html_String] := Module[{json, config},
+    json = First[StringCases[html, "<script type=\"application/json\" id=\"pp-config\">" ~~
+        body : Shortest[___] ~~ "</script>" :> body, 1], ""];
+    config = Quiet[ImportString[json, "RawJSON"]];
+    If[! AssociationQ[config] || Lookup[config, "name", None] =!= name, Return[{}]];
+    StringCases[html, "data-id=\"" ~~ id : (("ref/" | "guide/" | "tutorial/") ~~ Except["\""] ..) ~~ "\"" :>
+        ("paclet:" <> esc[name] <> "/" <> id -> {url, StringLength["paclet:" <> name <> "/"]})]
+];
+dependencySiteEntries[_, _, _] := {};
 
 (* the published page of each of the files' links into the dependencies not looked up before, or None *)
 addDependencyLinks[files_List, options_List] := If[ AssociationQ[$transform],
@@ -2278,14 +2303,22 @@ addDependencyLinks[files_List, options_List] := If[ AssociationQ[$transform],
         dependencies = Lookup[$transform, "Dependencies", {}],
         known = Lookup[$transform, "DependencyLinks", <||>]},
         With[{refs = Complement[Union @@ Map[dependencyRefsIn[#, dependencies] &, files], Keys[known]]},
-            If[ refs =!= {}, $transform["DependencyLinks"] = Join[known, dependencyLinkTable[refs, dependencies, options]]]
+            If[ refs =!= {}, $transform["DependencyLinks"] = Join[known, dependencyLinkTable[refs, dependencies, options, Lookup[$transform, "DependencyIndex", <||>]]]]
         ]
     ]
 ];
 
 (* each link's published page, looked for in each place in turn *)
-dependencyLinkTable[refs_List, dependencies_List, options_List] := Module[{table = AssociationThread[refs -> None], pending = refs, urls, found},
+dependencyLinkTable[refs_List, dependencies_List, options_List, index_Association : <||>] := Module[
+    {table = AssociationThread[refs -> None], pending = refs, urls, found},
+    If[index =!= <||>,
+        Do[With[{entry = Lookup[index, esc[ref], None]},
+            If[ListQ[entry], table[ref] = First[entry] <> "#" <> StringDrop[ref, Last[entry]]]],
+            {ref, refs}];
+        pending = Keys[Select[table, # === None &]]
+    ];
     Do[
+        If[pending === {}, Break[]];
         urls = Select[AssociationMap[dependencyPageURL[#, dependencies, options, place] &, pending], StringQ];
         found = Pick[Keys[urls], fetchStatuses[Values[urls]], 200];
         table = Join[table, KeyTake[urls, found]];
@@ -2319,11 +2352,13 @@ dependencyRoots[dependency_String, options_List] := With[{
 (* The definition a transform makes a page's links into its dependencies with, before the stock
    ones: the link to the page the table names, or the label alone. It uses none of this package's
    definitions, as the parallel kernels apply it without the package. *)
-dependencyLinkRule[table_Association] := With[{links = table},
-    HoldPattern[PacletResource`Notebooks`Private`makeEmbeddedPackageLink[label_, ref_String /; KeyExistsQ[links, StringDelete[ref, "#" ~~ ___ ~~ EndOfString]], style___]] :>
-        With[{url = links[StringDelete[ref, "#" ~~ ___ ~~ EndOfString]]},
+dependencyLinkRule[table_Association] := With[{links = table, key = $dependencyRefKey},
+    HoldPattern[PacletResource`Notebooks`Private`makeEmbeddedPackageLink[label_, ref_String /; KeyExistsQ[links, key[ref]], style___]] :>
+        With[{url = links[key[ref]]},
             If[ StringQ[url],
-                PacletResource`Notebooks`Private`embeddedLink[label, url <> First[StringCases[ref, f : ("#" ~~ ___ ~~ EndOfString) :> f], ""], style],
+                (* A shell uses the fragment for its page ID. Only a standalone HTML page can take a section fragment. *)
+                PacletResource`Notebooks`Private`embeddedLink[label,
+                    If[StringContainsQ[url, "#"], url, url <> First[StringCases[ref, f : ("#" ~~ ___ ~~ EndOfString) :> f], ""]], style],
                 label]]
 ];
 
@@ -4025,7 +4060,9 @@ transformCode[] := digest[List @@ Map[Function[s, {OwnValues[s], DownValues[s], 
 ]]];
 
 DeployPacletResource::features = "PageFeatures accepts CitationURL and FeedbackFormURL as HTTP(S) base URLs.";
+DeployPacletResource::sites = "DependencySites must map paclet names to HTTP(S) site URLs without queries or fragments.";
 Options[DeployPacletResource] = {
+    "DependencySites" -> <||>,
     "PageFeatures" -> <||>,
     "Account" -> Automatic,
     "DryRun" -> False,
@@ -4110,6 +4147,7 @@ DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonit
     ResourceSystemClient`$AsyncronousResourceInformationUpdates = False, PacletManager`Services`Private`doWeeklyUpdate = Null &}, Catch[Module[
     {definition, paclet, name, built, resource, location, hero, deployed, archive, commit, versioned, offline, target, accountOK, removed, symbolRules, pinned,
      sourceVersioned, source},
+    If[! validDependencySitesQ[OptionValue["DependencySites"]], Message[DeployPacletResource::sites]; Throw[$Failed, "deploy"]];
     If[! validPageFeaturesQ[OptionValue["PageFeatures"]], Message[DeployPacletResource::features]; Throw[$Failed, "deploy"]];
     definition = FileNameJoin[{dir, "ResourceDefinition.nb"}];
     If[ ! readyToPublishQ[DeployPacletResource, dir, OptionValue["DocumentationSource"]], Throw[$Failed, "deploy"]];
@@ -4237,7 +4275,7 @@ DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonit
                             If[built["Pages"] >= 24, OptionValue["Parallel"], False],
                             Function[kernels,
                                 $transform = newTransform[FileNameJoin[{dir, "build", "transform"}], transformContext[symbolRules, pinned], symbolRules, pinned, kernels,
-                                    Map[dependencyName, Replace[PacletObject[File[dir]]["Dependencies"], Except[_List] -> {}]]];
+                                    Map[dependencyName, Replace[PacletObject[File[dir]]["Dependencies"], Except[_List] -> {}]], OptionValue["DependencySites"]];
                                 withHeartbeat[withoutLanguageData[stopOnCloudWriteFailure[CloudDeploy[versioned, where, Permissions -> OptionValue[Permissions]]]], "the resource's deploy is running"]
                             ]
                         ]]},

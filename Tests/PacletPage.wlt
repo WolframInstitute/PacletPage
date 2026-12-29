@@ -1807,11 +1807,13 @@ VerificationTest[
         Internal`InheritedBlock[{PacletResource`Notebooks`Private`makeEmbeddedPackageLink},
             installDependencyLinkRule[dependencyLinkRule[<|
                 "paclet:Pub/Dep/ref/Manifold" -> "https://c.example/obj/u/DeployedResources/Paclet/Pub/Dep/Documentation/ref/Manifold.html",
+                "paclet:Pub/Dep/guide/Guide" -> "https://c.example/Dep#guide/Guide",
                 "paclet:Pub/Dep/tutorial/Notes" -> None|>]];
             Map[
                 Cases[# /. PacletResource`Notebooks`Private`$embeddedLinkRules, TemplateBox[{_, {URL[u_], None}, ___}, "HyperlinkTemplate"] :> u, Infinity] &,
                 {
                     TemplateBox[{Cell[TextData["Manifold"]], "paclet:Pub/Dep/ref/Manifold#12", "Pub/Dep Package Symbol"}, "PackageLink", BaseStyle -> "InlineFormula"],
+                    TemplateBox[{Cell[TextData["Guide"]], "paclet:Pub/Dep/guide/\nGuide#33"}, "RefLinkPlain", BaseStyle -> "InlineFormula"],
                     TemplateBox[{Cell[TextData["Notes"]], "paclet:Pub/Dep/tutorial/Notes"}, "RefLinkPlain", BaseStyle -> "InlineFormula"],
                     TemplateBox[{Cell[TextData["Own"]], "paclet:Pub/Main/ref/Own", "Pub/Main Package Symbol"}, "PackageLink", BaseStyle -> "InlineFormula"]
                 }
@@ -1820,6 +1822,7 @@ VerificationTest[
     ],
     {
         {"https://c.example/obj/u/DeployedResources/Paclet/Pub/Dep/Documentation/ref/Manifold.html#12"},
+        {"https://c.example/Dep#guide/Guide"},
         {},
         {"https://c.example/obj/u/DeployedResources/Paclet/Pub/Main/Documentation/ref/Own.html"}
     },
@@ -1827,6 +1830,48 @@ VerificationTest[
 ]
 
 
+
+VerificationTest[
+    Module[{file = CreateTemporary[], refs, text},
+        text = "Notebook[{Cell[\"paclet:Pub/De\\\np/ref/Long\\\nName#12\"], Cell[\"paclet:Pub/Dep/tutorial/\\\r\nTheory\"]}]";
+        WithCleanup[
+            Export[file, StringToByteArray[text, "UTF-8"], "Binary"];
+            refs = dependencyRefsIn[file, {"Pub/Dep"}];
+            {refs, refs === dependencyRefs[heldNotebook[file], {"Pub/Dep"}]},
+            DeleteFile[file]
+        ]
+    ],
+    {{"paclet:Pub/Dep/ref/LongName", "paclet:Pub/Dep/tutorial/Theory"}, True},
+    TestID -> "Publish: scan continued dependency names and targets exactly as the notebook reader does"
+]
+
+VerificationTest[
+    Module[{base = "https://c.example/obj/u/Dep", html, index, calls = {}, probes = {}, refs, table},
+        html = "<script type=\"application/json\" id=\"pp-config\">{\"name\":\"Pub/Dep\"}</script>" <>
+            "<a data-id=\"ref/X\"></a><a data-id=\"guide/G\"></a><a data-id=\"tutorial/T\"></a>";
+        refs = "paclet:Pub/Dep/" <> # & /@ {"ref/X", "guide/G", "tutorial/T", "ref/Other"};
+        Block[{fetchText = Function[url, AppendTo[calls, url]; html],
+               fetchStatuses = Function[urls, probes = Join[probes, urls]; ConstantArray[200, Length[urls]]]},
+            index = newTransform["unused", {}, {}, {}, {}, {"Pub/Dep"}, <|"Pub/Dep" -> base, "Pub/Unused" -> base|>]["DependencyIndex"];
+            table = dependencyLinkTable[refs, {"Pub/Dep"}, {"PacletName" -> "Pub/Main",
+                "DocumentationHTMLRoot" -> "https://c.example/obj/u/DeployedResources/Paclet/Pub/Main/Documentation"}, index]];
+        {calls, Values[table], probes, dependencySiteEntries["Pub/Other", base, html],
+            dependencySiteEntries["Pub/Dep", base, Missing["HTTP", 404]],
+            dependencySiteEntries["Pub/Dep", base, "<a data-id=\"ref/X\"></a>"]}
+    ],
+    {{"https://c.example/obj/u/Dep"},
+     {"https://c.example/obj/u/Dep#ref/X", "https://c.example/obj/u/Dep#guide/G", "https://c.example/obj/u/Dep#tutorial/T",
+      "https://c.example/obj/u/DeployedResources/Paclet/Pub/Dep/Documentation/ref/Other.html"},
+     {"https://c.example/obj/u/DeployedResources/Paclet/Pub/Dep/Documentation/ref/Other.html"}, {}, {}, {}},
+    TestID -> "Publish: read each configured dependency once and probe only pages absent from its own shell"
+]
+
+VerificationTest[
+    {Lookup[Options[DeployPacletResource], "DependencySites"], validDependencySitesQ[<|"Pub/Dep" -> "https://c.example/Dep"|>],
+        validDependencySitesQ[<|"Pub/Dep" -> "https://c.example/Dep#ref/X"|>], validDependencySitesQ[{"Pub/Dep"}]},
+    {<||>, True, False, False},
+    TestID -> "Publish: dependency sites are opt-in base URLs"
+]
 
 VerificationTest[
     curlLines["2\t000\t\t\n0\t200\ttext/html; charset=UTF-8\t\n2\t302\ttext/html\thttps://b/c\n", 3],
