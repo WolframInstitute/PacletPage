@@ -2568,6 +2568,26 @@ pinRules[name_String, symbols : {__String}] := {
 };
 pinRules[_, _] := {};
 
+(* The stock shingle renderer sends every paclet: Link button to the
+   language reference. Resolve only this resource's published pages, using
+   the same CloudObjects as its sidebar. Leave the definition itself intact. *)
+resourceTextLinks[info_Association, cells_List] := Module[
+    {name = info["PacletName"], urls, pages, prefix},
+    If[! StringQ[name] || ! ListQ[info["DocumentationNotebooks"]], Return[cells]];
+    urls = Cases[info["DocumentationNotebooks"], CloudObject[url_String, ___] :> url];
+    prefix = "paclet:" <> name <> "/";
+    pages = Association @ Cases[urls,
+        url_String /; StringContainsQ[url, "/Documentation/"] && StringEndsQ[url, ".nb"] :>
+            (prefix <> StringDrop[Last[StringSplit[url, "/Documentation/"]], -3] -> StringDrop[url, -3] <> ".html")];
+    cells /. (ButtonData -> uri_String) /; StringStartsQ[uri, prefix] :>
+        (ButtonData -> StringReplace[uri, StartOfString ~~ path : Except["#" | "?"] .. :> Lookup[pages, path, path]])
+];
+
+resourceTextRule[] := HoldPattern[PacletResource`Private`prepareShingleInfo0[
+    info_Association, section : ("LongDescription" | "Details"), cells : {__Cell}] /; ! TrueQ[$renderingResourceText]] :>
+    Block[{$renderingResourceText = True},
+        PacletResource`Private`prepareShingleInfo0[info, section, resourceTextLinks[info, cells]]];
+
 (* rules placed before a stock function's own, when it is loaded *)
 SetAttributes[installRules, HoldFirst];
 installRules[symbol_Symbol, rules_List] := If[ rules =!= {} && DownValues[symbol] =!= {},
@@ -4228,9 +4248,10 @@ DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonit
         If[ offline, {None, None, None}, UsingFrontEnd @ Internal`InheritedBlock[
             {PacletResource`Private`fancyPacletSymbolBoxes, PacletResource`Private`pacletDeclaredSymbols, DefinitionNotebookClient`Inspectors`PackagePrivate`codeInspectFileQ,
              PacletResource`Private`createDocumentationEmbedPage, PacletResource`Private`createSidebarHTML, PacletResource`Notebooks`ProcessNotebookForEmbedding, PacletResource`Private`createSidebarLinkSection,
-             CreatePacletArchive, $rewrite},
+             PacletResource`Private`prepareShingleInfo0, CreatePacletArchive, $rewrite},
             $rewrite = rewriteKinds[OptionValue["Upload"]];
             installPageRule[];
+            installRules[PacletResource`Private`prepareShingleInfo0, {resourceTextRule[]}];
             installRules[PacletResource`Private`fancyPacletSymbolBoxes, symbolRules];
             installRules[PacletResource`Private`pacletDeclaredSymbols, pinned];
             installRules[PacletResource`Notebooks`ProcessNotebookForEmbedding, {transformRule[]}];

@@ -2486,6 +2486,54 @@ VerificationTest[
 ]
 
 VerificationTest[
+    Module[{root = "https://c.example/obj/u/custom/Documentation/", info, links, cells, result},
+        info = <|"PacletName" -> "Pub/Sym", "DocumentationNotebooks" ->
+            {CloudObject[root <> "ref/F.nb"], CloudObject[root <> "guide/G.nb"], CloudObject[root <> "tutorial/T.nb"]}|>;
+        links = ("paclet:" <> # &) /@ {"Pub/Sym/ref/F?view=1#usage", "Pub/Sym/guide/G", "Pub/Sym/tutorial/T",
+            "Pub/Sym/ref/Missing", "Other/Sym/ref/F", "ref/Table"};
+        cells = {Cell[TextData[ButtonBox["label", BaseStyle -> "Link", ButtonData -> #] & /@ links], "Text"]};
+        result = resourceTextLinks[info, cells];
+        {result === (cells /. Thread[Take[links, 3] -> ((root <> # &) /@
+            {"ref/F.html?view=1#usage", "guide/G.html", "tutorial/T.html"})]), resourceTextLinks[<||>, cells] === cells}
+    ],
+    {True, True},
+    TestID -> "Publish: resource text resolves only deployed pages of this paclet and retains query and fragment"
+]
+
+VerificationTest[
+    Needs["PacletResource`"];
+    ResourceSystemClient`Private`loadDeployResourceShingle[];
+    DeployedResourceShingle`Private`loadTransmogrify[All];
+    Module[{root = "https://c.example/obj/u/custom/", info, cells},
+        info = <|"PacletName" -> "Pub/Sym", "Name" -> "Sym", "RootURL" -> root, "UUID" -> "test",
+            "DocumentationNotebooks" -> {CloudObject[root <> "Documentation/ref/F.nb"]}|>;
+        cells = {Cell[TextData[{Cell[BoxData[ButtonBox["F", BaseStyle -> "Link",
+            ButtonData -> "paclet:Pub/Sym/ref/F"]], "InlineFormula"]}], "Text"]};
+        Internal`InheritedBlock[{PacletResource`Private`prepareShingleInfo0},
+            installRules[PacletResource`Private`prepareShingleInfo0, {resourceTextRule[]}];
+            StringContainsQ[Last[PacletResource`Private`prepareShingleInfo0[info, #, cells]],
+                root <> "Documentation/ref/F.html"] & /@ {"LongDescription", "Details"}]
+    ],
+    {True, True},
+    TestID -> "Publish: the stock renderer uses deployed links in both resource text sections"
+]
+
+VerificationTest[
+    Module[{root = "https://c.example/Documentation/", wrong = "https://reference.wolfram.com/language/Pub/Sym/ref/F.html",
+            html, report, requested},
+        html = "<nav><a href='" <> root <> "ref/Sidebar.html'>sidebar</a></nav>" <>
+            "<a href='" <> wrong <> "#usage'>F</a><a class='reflink' href='" <> wrong <> "'>F</a>" <>
+            "<a href='" <> root <> "guide/G.html'>G</a><a href='https://reference.wolfram.com/language/ref/Plot.html'>Plot</a>";
+        Block[{anonymousBody = Function[url, html], anonymousStatuses = Function[urls,
+            requested = urls; {<|"Status" -> 404|>, <|"Status" -> 200|>}]},
+            report = resourceTextCheck["https://c.example/", "Pub/Sym", root]];
+        {requested === {wrong, root <> "guide/G.html"}, report["OK"], report["Detail"] === {wrong}}
+    ],
+    {True, False, True},
+    TestID -> "Check: report broken resource text links even when the sidebar points to working documentation"
+]
+
+VerificationTest[
     Module[{section = guideTreeSection[
             {<|"URL" -> "https://c.example/D/guide/Main.html", "Title" -> "Main"|>, <|"URL" -> "https://c.example/D/guide/A.html", "Title" -> "Area A"|>,
              <|"URL" -> "https://c.example/D/guide/B.html", "Title" -> "Area B"|>, <|"URL" -> "https://c.example/D/guide/Lone.html", "Title" -> "Lone"|>},

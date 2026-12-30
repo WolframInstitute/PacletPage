@@ -75,6 +75,25 @@ htmlCheck[id_String, url_String, status_Association] :=
     check["Page HTML " <> id, url, status["Status"] === 200,
         Replace[status["Status"], {200 -> "served", 403 -> "not public", 404 -> "not found: deploy the resource again", other_ :> "HTTP " <> TextString[other]}]];
 
+(* The resource text is rendered independently of its navigation. Probe the
+   actual hrefs, including misdirected links to the language reference. *)
+resourceTextURLs[html_String, name_String, docBase_String] := Module[{body, roots},
+    body = StringDelete[html, RegularExpression["(?is)<nav\\b[^>]*>.*?</nav>"]];
+    roots = regexEscape /@ {docBase, "https://reference.wolfram.com/language/" <> name <> "/"};
+    DeleteDuplicates[htmlUnescape /@ StringCases[body,
+        RegularExpression["(?is)<a\\b[^>]*?\\shref=[\"']((?:" <> StringRiffle[roots, "|"] <>
+            ")(?:ref|guide|tutorial)/[^\"'#\\s]+\\.html(?:\\?[^\"'#\\s]*)?)(?:#[^\"']*)?[\"']"] -> "$1"]]
+];
+
+resourceTextCheck[resource_String, name_String, docBase_String] := Module[{body, urls, failed},
+    body = anonymousBody[resource];
+    If[! StringQ[body], Return[check["Resource links", resource, False, "resource not readable anonymously"]]];
+    urls = resourceTextURLs[body, name, docBase];
+    failed = Pick[urls, (#["Status"] === 200 &) /@ anonymousStatuses[urls], False];
+    check["Resource links", resource, failed === {},
+        If[failed === {}, ToString[Length[urls]] <> " documentation links reachable", failed]]
+];
+
 (* a Paclet Repository page still shows the notebook the catalog names *)
 catalogCheck[url_String, notebook_String] := With[{html = fetchText[url]},
     check["Catalog current", url, StringQ[html] && repositoryNotebook[html] === notebook,
@@ -176,6 +195,8 @@ CheckPacletPage[catalog_, name_, opts : OptionsPattern[]] := Block[{$deployMonit
     root = catalog["RootGuide"];
     checks = Join[
         {{shellCheck, site, site}, {shellCheck, site <> "Page", site}, {leftOutCheck, catalog, site}},
+        If[catalog["Kind"] === "Cloud" && StringQ[catalog["Resource"]],
+            {{resourceTextCheck, catalog["Resource"], catalog["Name"], catalog["DocBase"]}}, {}],
         {pageCheck, #, catalog["Pages"][#]["Notebook"]} & /@ checkedPages[catalog, OptionValue["Pages"]],
         Cases[checkedPages[catalog, OptionValue["Pages"]], id_ /; StringQ[catalog["Pages"][id]["HTML"]] :> {htmlCheck, id, catalog["Pages"][id]["HTML"]}],
         If[ catalog["Kind"] === "Repository" && KeyExistsQ[catalog["Pages"], root],

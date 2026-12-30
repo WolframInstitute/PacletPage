@@ -17,6 +17,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 ## Details & Options
 
 - Supply a full site URL, or a name in the connected Wolfram Cloud account. Checks request the shell, frame, selected notebook pages and feedback endpoints as a public reader.
+- For a Cloud resource, the "Resource links" check follows links in the resource text to the paclet's own symbol, guide and tutorial HTML pages, including links generated on the language reference domain. It reports unreachable URLs under "Detail" and skips the navigation sidebar.
 - The report contains `"OK"`, `"Site"`, `"Failed"` and `"Checks"`. The `"Checks"` dataset includes the URL and outcome of each check. A forbidden notebook usually indicates a permission problem. A missing notebook can indicate that the catalog needs updating.
 - Run the check with `"Wait"` after publication to retry failures while the new pages become available. An external `curl` executable is required.
 - The default feedback check reads the published endpoints. `"Feedback" -> "Send"` additionally submits a test entry, checks its attachment and marks the entry `"not a defect"`. Use it when you intend to write to the site's feedback Databin.
