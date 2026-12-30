@@ -2579,9 +2579,19 @@ resourceTextLinks[info_Association, cells_List] := Module[
     pages = Association @ Cases[urls,
         url_String /; StringContainsQ[url, "/Documentation/"] && StringEndsQ[url, ".nb"] :>
             (prefix <> StringDrop[Last[StringSplit[url, "/Documentation/"]], -3] -> StringDrop[url, -3] <> ".html")];
-    cells /. (ButtonData -> uri_String) /; StringStartsQ[uri, prefix] :>
-        (ButtonData -> StringReplace[uri, StartOfString ~~ path : Except["#" | "?"] .. :> Lookup[pages, path, path]])
+    (* Inline code can use a PackageLink, which the shingle renderer drops.
+       Keep the label even if this build omitted its documentation page. *)
+    cells /. {
+        TemplateBox[{Cell[TextData[label_String], ___], uri_String, ___}, "PackageLink", ___] /;
+                StringStartsQ[uri, prefix] :>
+            With[{url = resourceTextURL[pages, uri]},
+                If[url === uri, label, ButtonBox[label, BaseStyle -> "Link", ButtonData -> url]]],
+        (ButtonData -> uri_String) /; StringStartsQ[uri, prefix] :> (ButtonData -> resourceTextURL[pages, uri])
+    }
 ];
+
+resourceTextURL[pages_, uri_] :=
+    StringReplace[uri, StartOfString ~~ path : Except["#" | "?"] .. :> Lookup[pages, path, path]];
 
 resourceTextRule[] := HoldPattern[PacletResource`Private`prepareShingleInfo0[
     info_Association, section : ("LongDescription" | "Details"), cells : {__Cell}] /; ! TrueQ[$renderingResourceText]] :>

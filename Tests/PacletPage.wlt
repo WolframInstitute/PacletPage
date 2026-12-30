@@ -2508,13 +2508,15 @@ VerificationTest[
         info = <|"PacletName" -> "Pub/Sym", "Name" -> "Sym", "RootURL" -> root, "UUID" -> "test",
             "DocumentationNotebooks" -> {CloudObject[root <> "Documentation/ref/F.nb"]}|>;
         cells = {Cell[TextData[{Cell[BoxData[ButtonBox["F", BaseStyle -> "Link",
-            ButtonData -> "paclet:Pub/Sym/ref/F"]], "InlineFormula"]}], "Text"]};
+            ButtonData -> "paclet:Pub/Sym/ref/F"]], "InlineFormula"]}], "Text"],
+            Cell[TextData[{Cell[BoxData[RowBox[{TemplateBox[{Cell[TextData["F"]], "paclet:Pub/Sym/ref/F",
+                "Pub/Sym Package Symbol"}, "PackageLink"], "[", "]"}]], "InlineFormula"]}], "Text"]};
         Internal`InheritedBlock[{PacletResource`Private`prepareShingleInfo0},
             installRules[PacletResource`Private`prepareShingleInfo0, {resourceTextRule[]}];
-            StringContainsQ[Last[PacletResource`Private`prepareShingleInfo0[info, #, cells]],
+            StringCount[Last[PacletResource`Private`prepareShingleInfo0[info, #, cells]],
                 root <> "Documentation/ref/F.html"] & /@ {"LongDescription", "Details"}]
     ],
-    {True, True},
+    {2, 2},
     TestID -> "Publish: the stock renderer uses deployed links in both resource text sections"
 ]
 
