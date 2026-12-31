@@ -2957,10 +2957,36 @@ kernelScriptCommand[kernel_String, script_String, arguments_List : {}] := Join[{
 (* The archive installed alone, in a fresh kernel: extracted to a temporary directory, its primary
    context loaded without a message, from there, and at the archive's version. The kernel that
    publishes has the source paclet loaded, so it cannot tell. *)
-archiveLoadScript[archive_String, context_String, dependencies_List : {}] := StringJoin[
+archiveLoadScript[archive_String, context : (_String | _Association), dependencies_List : {}] := StringJoin[
     archiveLoadCode[archive, context, dependencies],
     "WriteString[\"stdout\", \"PACLETPAGE-LOAD \" <> ExportString[report, \"RawJSON\", \"Compact\" -> True] <> \"\\n\"];\n",
     "DeleteDirectory[dir, DeleteContents -> True];\n"
+];
+
+(* Check documentation and named local assets without an artificial Needs. *)
+archiveTarget[dir_] := Module[{p = PacletObject[File[dir]], extensions, assets},
+    extensions = p["Extensions"];
+    If[! ListQ[extensions], Return[$Failed]];
+    If[MemberQ[extensions, {"Kernel", ___}], Return[pacletContext[dir]]];
+    assets = Flatten[Cases[extensions, {"Asset", rules___} :> Lookup[Association[rules], "Assets", {}]], 1];
+    <|"Name" -> p["Name"], "Assets" -> Replace[assets, {id_String, __} :> id, {1}],
+      "Documentation" -> MemberQ[extensions, {"Documentation", ___}]|>
+];
+
+archiveLoadCode[archive_String, spec_Association, dependencies_List : {}] := StringJoin[
+    $quietKernelCode,
+    "dir = CreateDirectory[];\n",
+    "location = Replace[ExtractPacletArchive[", wlString[archive], ", dir], Except[_String?DirectoryQ] :> First[Select[FileNames[\"*\", dir], DirectoryQ], dir]];\n",
+    "PacletDirectoryLoad[location];\n",
+    "pac = PacletObject[File[location]];\n",
+    "spec = ", ToString[spec, InputForm], ";\n",
+    "localQ[path_] := StringQ[path] && StringStartsQ[ExpandFileName[path], ExpandFileName[location] <> $PathnameSeparator] && FileExistsQ[path];\n",
+    "docs = FileNames[\"*.nb\", FileNameJoin[{location,\"Documentation\"}], Infinity];\n",
+    "valid = pac[\"Name\"] === spec[\"Name\"] && FreeQ[pac[\"Extensions\"], {\"Kernel\", ___}] && ",
+    "(!spec[\"Documentation\"] || (docs =!= {} && AllTrue[docs, FileByteCount[#] > 0 &])) && ",
+    "AllTrue[spec[\"Assets\"], localQ[pac[\"AssetLocation\", #]] &];\n",
+    "report = <|\"Mode\" -> \"Documentation\", \"Loaded\" -> TrueQ[valid], \"FromArchive\" -> AnyTrue[{\"PacletInfo.wl\", \"PacletInfo.m\"}, localQ[FileNameJoin[{pac[\"Location\"], #}]] &], ",
+    "\"Messages\" -> {}, \"Version\" -> pac[\"Version\"], \"Symbols\" -> 0, \"SymbolNames\" -> {}|>;\n"
 ];
 
 (* the code of the check, up to its report *)
@@ -2979,7 +3005,7 @@ archiveLoadCode[archive_String, context_String, dependencies_List : {}] := Strin
         "\"SymbolNames\" -> Sort[Map[", wlString[context], " <> Last[StringSplit[#, \"`\"]] &, Names[", wlString[context <> "*"], "]]]|>;\n"
 ];
 
-archiveLoadCheck[archive_String, version_String, context_String, dependencies_List : {}] := Module[{kernel = kernelExecutable[], script, run, line, report},
+archiveLoadCheck[archive_String, version_String, context : (_String | _Association), dependencies_List : {}] := Module[{kernel = kernelExecutable[], script, run, line, report},
     If[ kernel === None, Return[<|"OK" -> False, "Reason" -> "no kernel executable under " <> $InstallationDirectory|>, Module]];
     script = FileNameJoin[{$TemporaryDirectory, CreateUUID["pacletpage-load-"] <> ".wl"}];
     Export[script, archiveLoadScript[archive, context, dependencies], "Text"];
@@ -2994,7 +3020,7 @@ archiveLoadCheck[archive_String, version_String, context_String, dependencies_Li
 (* a load report judged: the paclet loaded from the archive, at its version, with no message. A
    kernel may report two of its own packages defining one symbol (SystemSymbolQ::shdw in 15.0); a
    shadowing message that names none of the paclet's contexts is not the paclet's. *)
-judgedLoadReport[report0_Association, version_String, context_String] := With[{report = If[ ListQ[report0["Messages"]],
+judgedLoadReport[report0_Association, version_String, context : (_String | _Association)] := With[{report = If[ StringQ[context] && ListQ[report0["Messages"]],
         Join[report0, <|
             "Messages" -> Select[report0["Messages"], ! foreignShadowQ[#, context] &],
             "IgnoredMessages" -> Select[report0["Messages"], foreignShadowQ[#, context] &]
@@ -3007,7 +3033,7 @@ judgedLoadReport[report0_Association, version_String, context_String] := With[{r
 (* The archive loaded alone on a fresh kernel of an evaluation spec, for a paclet that loads there
    and not here: the stock check's code, evaluated on that kernel, in at most $loadCheckTime seconds *)
 $loadCheckTime = 900;
-archiveLoadCheckOnKernel[spec_Association, archive_String, version_String, context_String, dependencies_List : {}] := Module[{script, kernel = None, report},
+archiveLoadCheckOnKernel[spec_Association, archive_String, version_String, context : (_String | _Association), dependencies_List : {}] := Module[{script, kernel = None, report},
     script = FileNameJoin[{$TemporaryDirectory, CreateUUID["pacletpage-load-"] <> ".wl"}];
     Export[script, archiveLoadCode[archive, context, dependencies] <> "DeleteDirectory[dir, DeleteContents -> True];\nreport\n", "Text"];
     monitor["archive: the archive loads alone on the evaluation kernel"];
@@ -3870,12 +3896,13 @@ freshArchive[head_Symbol, dir_String, name_String, docSource_, loadCheck_ : True
     If[ missing =!= {}, Message[head::missing, Length[missing], Take[missing, UpTo[10]]]];
     load = Which[
         TrueQ[loadCheck],
-            With[{paclet = PacletObject[File[dir]]}, archiveLoadCheck[built["Archive"], paclet["Version"], paclet["PrimaryContext"], dependencies]],
+            With[{paclet = PacletObject[File[dir]]}, archiveLoadCheck[built["Archive"], paclet["Version"], archiveTarget[dir], dependencies]],
         AssociationQ[loadCheck],
-            With[{paclet = PacletObject[File[dir]]}, archiveLoadCheckOnKernel[loadCheck, built["Archive"], paclet["Version"], paclet["PrimaryContext"], dependencies]],
+            With[{paclet = PacletObject[File[dir]]}, archiveLoadCheckOnKernel[loadCheck, built["Archive"], paclet["Version"], archiveTarget[dir], dependencies]],
         True,
             None
     ];
+    If[load =!= None && ! AssociationQ[load], load = <|"OK" -> False, "Reason" -> "Invalid archive check target or report"|>];
     If[ AssociationQ[load] && ! TrueQ[load["OK"]], Message[head::load, KeyDrop[load, "OK"]]; Return[$Failed, Module]];
     (* a paclet that declares LibraryLink libraries ships some; a check of the caller's has the last word *)
     With[{roots = libraryRoots[PacletObject[File[dir]]], files = Import[built["Archive"], {"ZIP", "FileNames"}]},
@@ -4101,6 +4128,7 @@ transformCode[] := digest[List @@ Map[Function[s, {OwnValues[s], DownValues[s], 
 DeployPacletResource::features = "PageFeatures accepts CitationURL and FeedbackFormURL as HTTP(S) base URLs.";
 DeployPacletResource::sites = "DependencySites must map paclet names to HTTP(S) site URLs without queries or fragments.";
 Options[DeployPacletResource] = {
+    "ExtraAssets" -> None,
     "DependencySites" -> <||>,
     "PageFeatures" -> <||>,
     "Account" -> Automatic,
@@ -4185,7 +4213,7 @@ refreshPacletSites[] := If[$KernelID === 0 && ! TrueQ[$sitesRefreshed] && ! True
 DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonitor = TrueQ[$deployMonitor] || TrueQ[OptionValue["Monitor"]],
     ResourceSystemClient`$AsyncronousResourceInformationUpdates = False, PacletManager`Services`Private`doWeeklyUpdate = Null &}, Catch[Module[
     {definition, paclet, name, built, resource, location, hero, deployed, archive, commit, versioned, offline, target, accountOK, removed, symbolRules, pinned,
-     sourceVersioned, source},
+     sourceVersioned, source, extra = OptionValue["ExtraAssets"], plan},
     If[! validDependencySitesQ[OptionValue["DependencySites"]], Message[DeployPacletResource::sites]; Throw[$Failed, "deploy"]];
     If[! validPageFeaturesQ[OptionValue["PageFeatures"]], Message[DeployPacletResource::features]; Throw[$Failed, "deploy"]];
     definition = FileNameJoin[{dir, "ResourceDefinition.nb"}];
@@ -4231,7 +4259,7 @@ DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonit
     built = With[
         {pageOptions = <|
             If[OptionValue["PageFeatures"] === <||>, Nothing, "PageFeatures" -> OptionValue["PageFeatures"]],
-            "Incremental" -> OptionValue["Incremental"], "Parallel" -> OptionValue["Parallel"], "TimeConstraint" -> OptionValue["TimeConstraint"], "Exclude" -> OptionValue["Exclude"], "ArchiveCheck" -> OptionValue["ArchiveCheck"], "Symbols" -> OptionValue["Symbols"], "MaxFailures" -> OptionValue["MaxFailures"], "BundleDependencies" -> OptionValue["BundleDependencies"],
+            "Incremental" -> OptionValue["Incremental"], "Parallel" -> OptionValue["Parallel"], "TimeConstraint" -> OptionValue["TimeConstraint"], "Exclude" -> assetExclusions[dir, extra, OptionValue["Exclude"]], "ArchiveCheck" -> OptionValue["ArchiveCheck"], "Symbols" -> OptionValue["Symbols"], "MaxFailures" -> OptionValue["MaxFailures"], "BundleDependencies" -> OptionValue["BundleDependencies"],
             If[AssociationQ[$publishedShellOptions], "ShellOptions" -> Join[
                 If[MatchQ[target, CloudObject[_String, ___]], <|"ResourceLink" -> StringTrim[First[target], "/"] <> "/"|>, <||>],
                 $publishedShellOptions], Nothing]|>},
@@ -4247,6 +4275,12 @@ DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonit
         ]
     ];
     If[ built === $Failed, Throw[$Failed, "deploy"]];
+    If[extra =!= None,
+        If[OptionValue[Permissions] =!= "Public", Throw[assetError["Extra assets require public access.", name], "deploy"]];
+        plan = assetPlan[paclet, extra, built, TrueQ[OptionValue["DryRun"]]];
+        If[! AssociationQ[plan], Throw[plan, "deploy"]];
+        If[! TrueQ[OptionValue["DryRun"]] && ! TrueQ[stageAssetPlan[plan]],
+            Throw[assetError["Conflicting release or failed public asset verification.", name], "deploy"]]];
     (* where the definition notebook's Deploy button puts a resource:
        <account>/DeployedResources/Paclet/<Publisher>/<Name>. A freshly opened definition notebook
        resolves its paclet only after PacletObject and ScrapePacletDirectory have each run once.
@@ -4344,11 +4378,11 @@ DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonit
     source = Replace[OptionValue["SourceArchive"], {
         None -> None,
         dirName_String /; TrueQ[OptionValue["DryRun"]] :> None,
-        dirName_String :> With[{published = publishSourceArchive[dir, dirName, name, paclet["Version"], OptionValue[Permissions], commit, OptionValue["Exclude"]]},
+        dirName_String :> With[{published = publishSourceArchive[dir, dirName, name, paclet["Version"], OptionValue[Permissions], commit, assetExclusions[dir, extra, OptionValue["Exclude"]]]},
             If[AssociationQ[published], published, Message[DeployPacletResource::archive, dirName, published]; Throw[$Failed, "deploy"]]
         ]
     }];
-    <|
+    Join[<|
         "Resource" -> If[location === None, None, First[location]],
         "Account" -> If[offline, None, connectedAccount[]],
         "Deployed" -> deployed =!= None,
@@ -4374,7 +4408,8 @@ DeployPacletResource[dir_String, opts : OptionsPattern[]] := Block[{$deployMonit
             <|"Transformed" -> $transform["Transformed"], "Cached" -> $transform["Cached"], "TransformedAgain" -> $transform["Again"]|>,
             <|"Transformed" -> 0, "Cached" -> 0, "TransformedAgain" -> 0|>
         ]
-    |>
+    |>, If[extra === None, <||>, <|"ExtraAssets" -> <|"ManifestSHA256" -> plan["Release"]["sha256"],
+        "Count" -> Length[plan["Blobs"]]|>|>]]
 ], "deploy"]];
 
 (* ==================== submitting to the Paclet Repository ==================== *)
@@ -4490,6 +4525,7 @@ submitPacletResource[dir_String, opts : OptionsPattern[SubmitPacletResource]] :=
 (* ==================== the whole pipeline ==================== *)
 
 Options[PublishPacletPage] = {
+    "ExtraAssets" -> None,
     "VersionHistory" -> False,
     "Account" -> Automatic,
     "Build" -> True,
@@ -4532,7 +4568,11 @@ PublishPacletPage[dir_String, name_String, opts : OptionsPattern[]] := Block[{$p
     $skipSiteRefresh = TrueQ[$skipSiteRefresh] || TrueQ[OptionValue["DryRun"]],
     ResourceSystemClient`$AsyncronousResourceInformationUpdates = False, PacletManager`Services`Private`doWeeklyUpdate = Null &}, Catch[Module[
     {build, resource, catalog, site, check, monitored = TrueQ[OptionValue["Monitor"]],
-     installDeps = OptionValue["InstallDependencies"], bundleDeps = OptionValue["BundleDependencies"], resOpts},
+     installDeps = OptionValue["InstallDependencies"], bundleDeps = OptionValue["BundleDependencies"], resOpts, extra = OptionValue["ExtraAssets"]},
+    If[! FreeQ[OptionValue["ResourceOptions"], HoldPattern[("ExtraAssets" -> _) | ("ExtraAssets" :> _)]] ||
+        (extra =!= None && (! AssociationQ[extra] || ! TrueQ[OptionValue["VersionHistory"]] ||
+            ! siteNameQ[name] || Lookup[extra, "Site", name] =!= name)),
+        Throw[assetError["Use top-level ExtraAssets with VersionHistory enabled and the same site.", name], "publish"]];
     (* the account first: a paclet's documentation may publish as it is built, as PacletPage's own
        tutorial does, so a dry run that builds takes the account too; one that does not only reports *)
     If[ stopsQ[offlineDryRunQ[OptionValue["DryRun"]] || publishingAccountQ[PublishPacletPage, OptionValue["Account"]], TrueQ[OptionValue["DryRun"]] && ! TrueQ[OptionValue["Build"]]],
@@ -4547,6 +4587,10 @@ PublishPacletPage[dir_String, name_String, opts : OptionsPattern[]] := Block[{$p
         None];
     If[ build === $Failed || FailureQ[build], Throw[build, "publish"]];
     resOpts = resourceOptionsWith[OptionValue["ResourceOptions"], OptionValue["BuildOptions"], bundleDeps];
+    If[extra =!= None,
+        resOpts = Join[{"ExtraAssets" -> Append[extra, "Site" -> name],
+            "Exclude" -> assetExclusions[dir, extra, Lookup[Reverse[resOpts] // Association, "Exclude", {}]]},
+            FilterRules[resOpts, Except["Exclude"]]]];
     (* the parallel kernels the deploy asks for serve the site's uploads too, so they stay until the
        site is published and checked *)
     withDeployKernels[Lookup[Association[Cases[Flatten[{OptionValue["ResourceOptions"]}], _Rule]], "Parallel", False], Function[kernels,
@@ -4560,6 +4604,7 @@ PublishPacletPage[dir_String, name_String, opts : OptionsPattern[]] := Block[{$p
         catalog = Replace[PacletPageCatalog[resource["Resource"], "Documentation" -> dir, "Monitor" -> monitored],
             c_Association :> Append[c, "Version" -> resource["Version"]]];
         If[ catalog === $Failed, Throw[$Failed, "publish"]];
+        If[extra =!= None, catalog = Append[catalog, "ManifestSHA256" -> resource["ExtraAssets"]["ManifestSHA256"]]];
         (* the site's options before the paclet's sources, so a "Source" among them wins *)
         site = DeployPacletPage[catalog, name, "Account" -> OptionValue["Account"],
             "VersionArchive" -> If[TrueQ[OptionValue["VersionHistory"]], resource["Archive"], None],
@@ -4567,7 +4612,8 @@ PublishPacletPage[dir_String, name_String, opts : OptionsPattern[]] := Block[{$p
         If[ site === $Failed, Throw[$Failed, "publish"]];
         (* a site just published may have pages the cloud has not rendered yet: what fails is
            checked again for up to two minutes *)
-        check = If[ TrueQ[OptionValue["Check"]], CheckPacletPage[catalog, name, Sequence @@ OptionValue["CheckOptions"], "Pages" -> All, "Wait" -> 120], None]
+        check = If[ TrueQ[OptionValue["Check"]], CheckPacletPage[catalog, name,
+            Sequence @@ If[extra === None, {}, {"ExtraAssets" -> All}], Sequence @@ OptionValue["CheckOptions"], "Pages" -> All, "Wait" -> 120], None]
     ]
 ];
     <|

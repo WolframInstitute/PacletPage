@@ -38,6 +38,11 @@ Build documentation notebooks from Markdown, preview them locally, and publish a
 - `PublishPacletPageIndex` publish a page listing an account's documentation sites
 - `PacletPageIndex` list an account's documentation sites with their paclets' latest versions
 
+### Versioned assets
+
+- `PacletPageAssetInformation` read a file's metadata from the installed manifest
+- `PacletPageAsset` resolve a verified local file and optionally download it
+
 ### Write an essay
 
 - `BuildBlogEssay` render an essay as one HTML page whose pictures copy their code

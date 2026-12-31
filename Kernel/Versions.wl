@@ -20,13 +20,19 @@ writeVersionIndex[site_, data_, permissions_] := MatchQ[
     CloudExport[toJSON[data], {"Text", "application/json"}, CloudObject[versionIndexURL[site]],
         CharacterEncoding -> "UTF-8", Permissions -> permissions], _CloudObject];
 
-nextVersionIndex[index_, version_, date_, count_] := Join[index, <|
-    "current" -> version, "versions" -> Append[index["versions"], version -> <|"date" -> date, "pages" -> count|>]|>];
+nextVersionIndex[index_, version_, date_, count_, pin_ : None] := Module[
+    {record = Lookup[index["versions"], version, <||>]},
+    If[pin =!= None,
+        If[! assetDigestQ[pin] || Lookup[record, "manifestSHA256", pin] =!= pin, Return[$Failed]];
+        record = Append[record, "manifestSHA256" -> pin]];
+    Join[index, <|"current" -> version, "versions" -> Append[index["versions"],
+        version -> Join[record, <|"date" -> date, "pages" -> count|>]]|>]
+];
 
 DeployPacletPage::versions = "Could not retain the release for `1`. Check the numeric version, archive, cloud notebooks and release index.";
 
 stageVersion[site_, catalog_, archive_, permissions_] := Module[
-    {version = catalog["Version"], index, root, base, pages, copies, result, release},
+    {version = catalog["Version"], index, root, base, pages, copies, result, release, next},
     If[! versionIDQ[version] || ! StringQ[archive] || ! FileExistsQ[archive] || catalog["Kind"] =!= "Cloud",
         Return[$Failed, Module]];
     index = readVersionIndex[site, catalog["Name"]];
@@ -40,13 +46,16 @@ stageVersion[site_, catalog_, archive_, permissions_] := Module[
         DisjointQ[StringSplit[#, "/"], {".", ".."}] &], Return[$Failed, Module]];
     pages = Association @ KeyValueMap[Function[{id, entry},
         id -> Append[entry, "Notebook" -> base <> pagePath[id] <> ".nb"]], catalog["Pages"]];
+    next = nextVersionIndex[index, version, DateString[{"Year", "-", "Month", "-", "Day"}],
+        Length[pages], Lookup[catalog, "ManifestSHA256", None]];
+    If[! AssociationQ[next], Return[$Failed, Module]];
     copies = KeyValueMap[Function[{id, entry}, {CloudObject[entry["Notebook"]], pages[id]["Notebook"]}], catalog["Pages"]];
     If[! MatchQ[cloudCopy[archive, CloudObject[release["install"], Permissions -> permissions]], _CloudObject], Return[$Failed, Module]];
     result = With[{access = permissions}, mapBlocks[Function[pair,
         MatchQ[cloudCopy[First[pair], CloudObject[Last[pair], Permissions -> access]], _CloudObject]], copies]];
     If[! ListQ[result] || Length[result] =!= Length[copies] || ! AllTrue[result, TrueQ], Return[$Failed, Module]];
     <|"Root" -> root, "Previous" -> index,
-      "Index" -> nextVersionIndex[index, version, DateString[{"Year", "-", "Month", "-", "Day"}], Length[pages]],
+      "Index" -> next,
       "Catalog" -> Join[catalog, <|"DocBase" -> base, "Pages" -> pages, "Release" -> release|>]|>
 ];
 
@@ -64,7 +73,8 @@ publishVersion[snapshot_, files_, permissions_, feedback_] := Module[
 (* An admin request never supplies an object path. Only an old version named by
    this site's own index can be removed. Require a deliberate top-level form POST. *)
 purgeAllowedQ[index_, version_, confirmation_] := versionIDQ[version] && version === confirmation &&
-    version =!= index["current"] && KeyExistsQ[index["versions"], version];
+    version =!= index["current"] && KeyExistsQ[index["versions"], version] &&
+    ! KeyExistsQ[index["versions"][version], "manifestSHA256"];
 
 purgeVersion[settings_, index_, version_, confirmation_] := Module[
     {site = settings["site"], root, objects, next = index},
@@ -73,6 +83,8 @@ purgeVersion[settings_, index_, version_, confirmation_] := Module[
     root = versionRoot[site, version];
     objects = cloudTree[root];
     If[! ListQ[objects] || ! AllTrue[objects, StringQ[#] && (# === root || strictlyBeneathQ[root, #]) &], Return[False, Module]];
+    (* A direct resource deploy can precede the index entry. *)
+    If[AnyTrue[objects, StringStartsQ[#, root <> "/Assets/"] &], Return[False, Module]];
     If[! AllTrue[objects, MatchQ[DeleteObject[CloudObject[#]], Null] &], Return[False, Module]];
     next["versions"] = KeyDrop[index["versions"], version];
     readVersionIndex[site, settings["name"]] === index && writeVersionIndex[site, next, settings["permissions"]]
@@ -83,7 +95,7 @@ versionAdminHTML[settings_, index_] := Module[{site = esc[settings["site"]], row
         "<tr><td><a href=\"", versionRoot[site, v], "/Site\">", v, "</a>",
         If[v === index["current"], " (current)", ""], "</td><td>", esc[index["versions"][v]["date"]],
         "</td><td>", ToString[index["versions"][v]["pages"]], "</td><td>",
-        If[v === index["current"], "Protected",
+        If[! purgeAllowedQ[index, v, v], "Protected",
             "<form method=\"post\" action=\"" <> site <> "Admin\"><input type=\"hidden\" name=\"version\" value=\"" <> v <>
             "\"><input required name=\"confirm\" aria-label=\"Type " <> v <> " to purge\" placeholder=\"Type " <> v <>
             "\"> <button>Purge " <> v <> "</button></form>"], "</td></tr>"];

@@ -27,7 +27,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 | `"Account"` | `Automatic` | the Wolfram ID that must be connected |
 | `"DryRun"` | `False` | do everything but the submission |
 | `"DocumentationSource"` | `Automatic` | the authoring notebooks to build from, when `Documentation` holds pages already built |
-| `"LoadCheck"` | `True` | whether to load the built archive in a fresh kernel first |
+| `"LoadCheck"` | `True` | check the archive in a fresh kernel. For paclets without a Kernel extension, verify identity, documentation and declared assets |
 | `"EvaluationKernel"` | `None` | the kernel the archive is checked to load alone on, a command or an association as `BuildPacletDocumentation` takes it, for a paclet that loads only there; `None` checks it in a fresh kernel of this Wolfram |
 | `"Exclude"` | `{}` | patterns for the paths within the paclet the archive leaves out |
 | `"ArchiveCheck"` | `None` | a function of the built archive that must give `True` |

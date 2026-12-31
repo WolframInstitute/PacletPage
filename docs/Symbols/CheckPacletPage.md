@@ -24,6 +24,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 | | | |
 |---|---|---|
+| `"ExtraAssets"` | `None` | use `All` to verify the version index pin, public manifest and each asset as an anonymous reader |
 | `"Pages"` | `10` | how many pages to check, the root guide first, or `All` |
 | `"Feedback"` | `True` | whether to check the feedback form and the team's pages; `"Send"` also sends an example entry |
 | `"Wait"` | `0` | how long to keep checking what failed, in seconds or as a time quantity |

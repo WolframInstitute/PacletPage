@@ -26,6 +26,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 | | | |
 |---|---|---|
+| `"ExtraAssets"` | `None` | supply `"Site"`, `"Directory"` and the local `"Manifest"` name to stage public versioned files without advancing the site index |
 | `"Account"` | `Automatic` | the Wolfram ID that must be connected |
 | `"DryRun"` | `False` | do everything but the deploy |
 | `"DocumentationSource"` | `Automatic` | the authoring notebooks to build from, when `Documentation` holds pages already built |
@@ -36,7 +37,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 | `"PageFeatures"` | `<||>` | an association with `"CitationURL"` for canonical symbol citations and `"FeedbackFormURL"` for a page-specific feedback link in built notebooks |
 | `"Commit"` | `Automatic` | the commit the release records; by default the paclet's git commit, marked `+dirty` and a hash of its sources when it has uncommitted changes |
 | `"Republish"` | `False` | whether to replace a version deployed from another commit |
-| `"LoadCheck"` | `True` | whether to load the built archive in a fresh kernel first |
+| `"LoadCheck"` | `True` | check the archive in a fresh kernel. For paclets without a Kernel extension, verify identity, documentation and declared assets |
 | `"EvaluationKernel"` | `None` | the kernel the archive is checked to load alone on, a command or an association as `BuildPacletDocumentation` takes it, for a paclet that loads only there; `None` checks it in a fresh kernel of this Wolfram |
 | `"Exclude"` | `{}` | patterns for the paths within the paclet the archive leaves out |
 | `"ArchiveCheck"` | `None` | a function of the built archive that must give `True` |

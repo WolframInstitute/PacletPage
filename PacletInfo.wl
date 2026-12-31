@@ -46,6 +46,8 @@ PacletObject[<|
                 "WolframInstitute`PacletPage`SetPacletPageFeedbackStatus",
                 "WolframInstitute`PacletPage`SetPacletPagePermissions",
                 "WolframInstitute`PacletPage`CheckPacletPage",
+                "WolframInstitute`PacletPage`PacletPageAssetInformation",
+                "WolframInstitute`PacletPage`PacletPageAsset",
                 "WolframInstitute`PacletPage`BuildPacletDocumentation",
                 "WolframInstitute`PacletPage`PacletDefinitionScan",
                 "WolframInstitute`PacletPage`PacletPageDependencies",

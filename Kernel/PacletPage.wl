@@ -63,6 +63,8 @@ paclet in dir, or the paclet named dir, under the site name in the connected acc
 resource's directory and the paclet's archives, deepest first, and the feedback form's Databin. With \"Delete\" -> True \
 it deletes them, and the Databin too with \"DeleteDatabin\" -> True.";
 
+PacletPageAssetInformation::usage = "PacletPageAssetInformation[paclet, id] reads a versioned asset record from the installed manifest offline.";
+PacletPageAsset::usage = "PacletPageAsset[paclet, id] returns a verified cached File or Failure. AllowDownload enables fetching a missing file.";
 CheckPacletPage::usage = "CheckPacletPage[catalog, name] checks that the site name, the pages it frames and its \
 feedback form are reachable, and gives a report.";
 
@@ -164,7 +166,7 @@ PacletPageWebAssets[] := <|
 
 (* Reading definitions in a fresh kernel must use locally available paclets. *)
 Block[{$AllowInternet = False, $AllowDataUpdates = False},
-    Scan[Get[FileNameJoin[{$packageDirectory, #}]] &, {"Processes.wl", "Catalog.wl", "Site.wl", "Shell.wl", "Cloud.wl", "Versions.wl", "Feedback.wl", "Check.wl", "Publish.wl", "Local.wl", "Unpublish.wl", "Index.wl", "Dependencies.wl", "DependencySources.wl", "DependencyReport.wl", "DependencyDialog.wl", "Page.wl", "BlogEssay.wl"}]];
+    Scan[Get[FileNameJoin[{$packageDirectory, #}]] &, {"Processes.wl", "Catalog.wl", "Site.wl", "Shell.wl", "Cloud.wl", "ExtraAssets.wl", "Versions.wl", "Feedback.wl", "Check.wl", "Publish.wl", "Local.wl", "Unpublish.wl", "Index.wl", "Dependencies.wl", "DependencySources.wl", "DependencyReport.wl", "DependencyDialog.wl", "Page.wl", "BlogEssay.wl"}]];
 
 End[]
 

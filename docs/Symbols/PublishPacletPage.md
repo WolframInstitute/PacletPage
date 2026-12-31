@@ -26,6 +26,7 @@ RelatedTutorials: [PublishingADocumentationSite]
 
 | | | |
 |---|---|---|
+| `"ExtraAssets"` | `None` | with `"VersionHistory" -> True`, supply `"Directory"` and the local `"Manifest"` name to publish verified files outside the archive and protect their version from purge |
 | `"Account"` | `Automatic` | the Wolfram ID that must be connected |
 | `"Build"` | `True` | whether to build the documentation first |
 | `"Check"` | `True` | whether to check the site; what fails is checked again for up to two minutes, while the cloud renders the new pages |

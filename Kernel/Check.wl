@@ -181,7 +181,7 @@ waitSeconds[seconds_?NumericQ] := Max[0, seconds];
 waitSeconds[time_Quantity] := Max[0, QuantityMagnitude[UnitConvert[time, "Seconds"]]];
 waitSeconds[_] := 0;
 
-Options[CheckPacletPage] = {"Pages" -> 10, "Feedback" -> True, "Wait" -> 0, "Monitor" -> False};
+Options[CheckPacletPage] = {"ExtraAssets" -> None, "Pages" -> 10, "Feedback" -> True, "Wait" -> 0, "Monitor" -> False};
 
 CheckPacletPage[catalog_, name_, opts : OptionsPattern[]] := Block[{$deployMonitor = TrueQ[$deployMonitor] || TrueQ[OptionValue["Monitor"]]}, Module[
     {site, directory, root, checks, results, deadline},
@@ -193,7 +193,9 @@ CheckPacletPage[catalog_, name_, opts : OptionsPattern[]] := Block[{$deployMonit
     site = siteURL[name];
     directory = site <> "Feedback";
     root = catalog["RootGuide"];
+    If[! MatchQ[OptionValue["ExtraAssets"], None | All], Return[assetError["Expected All or None.", site]]];
     checks = Join[
+        If[OptionValue["ExtraAssets"] === All, {{extraAssetCheck, catalog, site}}, {}],
         {{shellCheck, site, site}, {shellCheck, site <> "Page", site}, {leftOutCheck, catalog, site}},
         If[catalog["Kind"] === "Cloud" && StringQ[catalog["Resource"]],
             {{resourceTextCheck, catalog["Resource"], catalog["Name"], catalog["DocBase"]}}, {}],
