@@ -1,5 +1,5 @@
 // Darken the light HTML the Wolfram Cloud returns. The published shell and Studio have
-// their own theme tokens. Raster figures keep their authored colors.
+// their own theme tokens. Preserve the colors of photos and color plots.
 const notebookThemes = new WeakMap();
 const w15Steps = [17 * 17 * 3, 17 * 3, 3];
 let w15Samples;
@@ -33,6 +33,30 @@ function notebookDarkColor(css, cache) {
   return dark;
 }
 
+// The resource landing page embeds its own notebook outside #notebook-embed.
+// Cloud rasterizes diagram wires and labels as black ink on transparent pixels.
+function notebookLineArt(img) {
+  if (!img.complete || img.naturalWidth < 48 || img.naturalHeight < 48) return false;
+  try {
+    const canvas = img.ownerDocument.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext('2d');
+    context.drawImage(img, 0, 0, 64, 64);
+    const data = context.getImageData(0, 0, 64, 64).data;
+    let clear = 0, ink = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 16) { clear++; continue; }
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 24) return false;
+      if (r < 96) ink++;
+    }
+    return clear >= 1024 && ink >= 8;
+  } catch {
+    // A cross-origin image may not allow pixel reads.
+    return false;
+  }
+}
+
 function setNotebookDark(root, dark) {
   if (!root || notebookThemes.has(root) === !!dark) return;
   const doc = root.ownerDocument;
@@ -49,6 +73,7 @@ function setNotebookDark(root, dark) {
   source.textContent = '[data-pp-w15-source]{color-scheme:light}';
   sheet.textContent = 'html[data-pp-w15-dark]{background:#191919}';
   const cache = new Map();
+  const lineArt = new WeakMap();
   const palette = new Map();
   const changed = new Set([root]);
   const sides = ['top', 'right', 'bottom', 'left'];
@@ -80,6 +105,10 @@ function setNotebookDark(root, dark) {
       }
       add('color', style.color);
       add('background-color', style.backgroundColor);
+      if (element.matches('#example-notebook img') && element.complete) {
+        if (!lineArt.has(element)) lineArt.set(element, notebookLineArt(element));
+        if (lineArt.get(element)) paint.push('filter:invert(.9)!important');
+      }
       for (const side of sides) {
         if (parseFloat(style.getPropertyValue('border-' + side + '-width'))) {
           add('border-' + side + '-color', style.getPropertyValue('border-' + side + '-color'));
@@ -116,8 +145,12 @@ function setNotebookDark(root, dark) {
     const other = event.relatedTarget?.closest?.(controls);
     if (target && target !== other) schedule(target);
   }
-  function stylesheetLoad(event) {
+  function notebookAssetLoad(event) {
     if (event.target.localName === 'link') schedule(root);
+    if (event.target.matches?.('#example-notebook img')) {
+      lineArt.delete(event.target);
+      schedule(event.target);
+    }
   }
   const observer = new view.MutationObserver(records => {
     for (const record of records) {
@@ -130,12 +163,12 @@ function setNotebookDark(root, dark) {
   observer.observe(root, { subtree: true, childList: true, attributes: true,
     attributeFilter: ['class', 'style', 'fill', 'stroke', 'open', 'hidden', 'color', 'bgcolor'] });
   for (const event of interactiveEvents) root.addEventListener(event, interaction);
-  doc.addEventListener('load', stylesheetLoad, true);
+  doc.addEventListener('load', notebookAssetLoad, true);
   notebookThemes.set(root, () => {
     observer.disconnect();
     view.cancelAnimationFrame(pending);
     for (const event of interactiveEvents) root.removeEventListener(event, interaction);
-    doc.removeEventListener('load', stylesheetLoad, true);
+    doc.removeEventListener('load', notebookAssetLoad, true);
     root.removeAttribute('data-pp-w15-source');
     root.removeAttribute('data-pp-w15-tone');
     for (const element of root.querySelectorAll('[data-pp-w15-tone]')) element.removeAttribute('data-pp-w15-tone');
