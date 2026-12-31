@@ -948,6 +948,8 @@ VerificationTest[
 
 MarkdownToNotebook::section = "`1`, under \"`2`\": `3` come out unevaluated.";
 
+MarkdownToNotebook::dropped = "`1` uses `2`, which drops `3` and accepts `4`.";
+
 fakeConvert[file_String, out_String, opts : OptionsPattern[]] := Module[{text = Import[file, "Text"]},
     If[ StringContainsQ[text, "FAIL"], Return[$Failed, Module]];
     If[ StringContainsQ[text, "HANG"], Pause[20]];
@@ -958,6 +960,8 @@ fakeConvert[file_String, out_String, opts : OptionsPattern[]] := Module[{text = 
         If[ StringContainsQ[text, "STUCK"], AbortProtect[While[True, Null]]]
     ];
     If[ StringContainsQ[text, "STALE"], Message[MarkdownToNotebook::section, FileBaseName[file], "Scope", {"x"}]];
+    If[ StringContainsQ[text, "DROP"], Message[MarkdownToNotebook::dropped, FileBaseName[file], "Guide",
+        {"Environment", "Training"}, {"Abstract", "Functions"}]];
     Put[Notebook[{Cell[text, "Text"], Cell[ToString[{opts}, InputForm], "Text"]}], out];
     If[ StringContainsQ[text, "LATE"], Pause[20]];
     out
@@ -1103,6 +1107,26 @@ VerificationTest[
     {<|"foo-page.md" -> {<|"Heading" -> "Scope", "Symbols" -> {"x"}|>}|>, 3, 2},
     {MarkdownToNotebook::section},
     TestID -> "Build: a page whose sections use names from earlier ones is reported, and stays out of the cache"
+]
+
+VerificationTest[
+    withFixtureDocs[Function[dir, Module[{file, text, build, first, again, fixed},
+        file = FileNameJoin[{dir, "docs", "Guides", "Main.md"}];
+        text = Import[file, "Text"];
+        build[] := BuildPacletDocumentation[dir, "Converter" -> fakeConvert, "Definition" -> None];
+        Export[file, text <> " DROP", "Text"];
+        first = build[];
+        again = build[];
+        Export[file, text, "Text"];
+        fixed = build[];
+        {KeyMap[FileNameTake, first["Dropped"]], first["Unevaluated"], first["Failed"],
+            again["Dropped"] === first["Dropped"], FileNameTake /@ again["Converted"], Length[again["Cached"]],
+            fixed["Dropped"], Length[build[]["Cached"]]}
+    ]]],
+    {<|"Main.md" -> {<|"Template" -> "Guide", "Headings" -> {"Environment", "Training"},
+        "AcceptedSections" -> {"Abstract", "Functions"}|>}|>, <||>, {}, True, {"Main.md"}, 2, <||>, 3},
+    {MarkdownToNotebook::dropped, MarkdownToNotebook::dropped},
+    TestID -> "Build: report dropped headings until corrected and keep unaffected pages cached"
 ]
 
 fakeConvertTwin[file_String, out_String, opts : OptionsPattern[]] := fakeConvert[file, out, opts];

@@ -1038,7 +1038,8 @@ convertPage[convert_, task_Association, limit_] := globalsClearedAfter[globalSta
             True, FileExistsQ[work]
         ],
         "Result" -> If[FailureQ[result] || result === $TimedOut || result === $Aborted, result, Null],
-        "Unevaluated" -> sectionReports[run["MessagesExpressions"]]
+        "Unevaluated" -> sectionReports[run["MessagesExpressions"]],
+        "Dropped" -> droppedReports[run["MessagesExpressions"]]
     |>
 ]];
 
@@ -1066,6 +1067,11 @@ globalDefinedQ[name_String] := AnyTrue[{OwnValues, DownValues, UpValues, SubValu
 sectionReports[messages_List] := Cases[messages,
     Hold[Message[MessageName[_, "section"], _, heading_String, names_List]] :> <|"Heading" -> heading, "Symbols" -> names|>];
 sectionReports[_] := {};
+
+droppedReports[messages_List] := Cases[messages,
+    Hold[Message[MessageName[_, "dropped"], _, template_String, headings_List, accepted_List]] :>
+        <|"Template" -> template, "Headings" -> headings, "AcceptedSections" -> accepted|>];
+droppedReports[_] := {};
 
 (* a page converted in this kernel, its examples evaluated here or on the kernel its evaluation spec
    gives: the parallel kernels its examples launched are closed after it,
@@ -1127,7 +1133,7 @@ workerFunction[setup_Association] := With[
    and failed as timed out when it is stopped again, never converted in the building kernel, which
    nothing could stop. *)
 timeoutMarker[task_Association] := task["Work"] <> ".timeout";
-pageTimedOut[] := <|"OK" -> False, "Result" -> $TimedOut, "Unevaluated" -> {}|>;
+pageTimedOut[] := <|"OK" -> False, "Result" -> $TimedOut, "Unevaluated" -> {}, "Dropped" -> {}|>;
 pageWatchdog[task_Association, limit_ ? NumericQ] /; $OperatingSystem =!= "Windows" := StartProcess[{
     "sh", "-c",
     "sleep \"$1\" || exit 0; : > \"$0\"; kids=$(pgrep -P \"$2\"); kill -9 \"$2\"; for k in $kids; do [ \"$k\" != \"$$\" ] && kill -9 \"$k\"; done",
@@ -1317,7 +1323,7 @@ buildPacletDocumentation[dir_String, opts : OptionsPattern[BuildPacletDocumentat
     {
         paclet, source, target, spec, converterID, cache, pagesDir, workDir, manifestFile, evaluated, codes, keyed, internals, examplesFile, examples, store, cacheSymbol, useCache, separator,
         all, files, metas, guides, definitionSource, tasks, misses, kernelsBefore, kernels, setup, results, outcomes,
-        ok, failed, pruned, pageFiles, skipped, unevaluated, flagged, kernelPIDs, preferred
+        ok, failed, pruned, pageFiles, skipped, reports, unevaluated, dropped, flagged, kernelPIDs, preferred
     },
     If[ ! FileExistsQ[FileNameJoin[{dir, "PacletInfo.wl"}]] && ! FileExistsQ[FileNameJoin[{dir, "PacletInfo.m"}]],
         Message[BuildPacletDocumentation::dir, dir]; Return[$Failed, Module]];
@@ -1494,13 +1500,15 @@ buildPacletDocumentation[dir_String, opts : OptionsPattern[BuildPacletDocumentat
         ],
         ok
     ];
-    (* a page with names left unevaluated stays out of the cache, so the next build converts it
-       again and reports it until it is fixed *)
-    unevaluated = DeleteCases[
-        Association @ Map[#["File"] -> Lookup[Lookup[results, #["Entry"], <||>], "Unevaluated", {}] &, Pick[tasks, outcomes, "Converted"]],
+    (* Convert pages with section warnings again so a cache hit cannot hide missing content. *)
+    reports[key_] := DeleteCases[
+        Association @ Map[#["File"] -> Lookup[Lookup[results, #["Entry"], <||>], key, {}] &, Pick[tasks, outcomes, "Converted"]],
         {}
     ];
-    Scan[If[KeyExistsQ[unevaluated, #["File"]] && FileExistsQ[#["Entry"]], DeleteFile[#["Entry"]]] &, Pick[tasks, outcomes, "Converted"]];
+    unevaluated = reports["Unevaluated"];
+    dropped = reports["Dropped"];
+    Scan[If[(KeyExistsQ[unevaluated, #["File"]] || KeyExistsQ[dropped, #["File"]]) && FileExistsQ[#["Entry"]],
+        DeleteFile[#["Entry"]]] &, Pick[tasks, outcomes, "Converted"]];
     evaluated = Join[evaluated, Association[#Page -> #Code & /@ ok]];
     (* the converter's cache holds the results of a converted page's examples that evaluated
        cleanly, under the code they were evaluated against *)
@@ -1560,7 +1568,8 @@ buildPacletDocumentation[dir_String, opts : OptionsPattern[BuildPacletDocumentat
         "Skipped" -> skipped,
         "Pruned" -> pruned,
         "Kernels" -> Length[kernels],
-        "Unevaluated" -> unevaluated
+        "Unevaluated" -> unevaluated,
+        "Dropped" -> dropped
     |>
 ];
 
