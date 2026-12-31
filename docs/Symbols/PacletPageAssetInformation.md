@@ -7,7 +7,7 @@ URI: WolframInstitute/PacletPage/ref/PacletPageAssetInformation
 Keywords: [asset, manifest, version, SHA256, cache]
 SeeAlso: [PacletPageAsset, PublishPacletPage, CheckPacletPage]
 RelatedGuides: [PacletPage]
-RelatedTutorials: [PublishingADocumentationSite]
+RelatedTutorials: [PublishingADocumentationSite, PublishingVersionedAssets]
 ---
 
 ## Usage

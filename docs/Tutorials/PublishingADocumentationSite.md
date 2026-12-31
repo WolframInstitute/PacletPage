@@ -7,6 +7,7 @@ Paclet: WolframInstitute/PacletPage
 URI: WolframInstitute/PacletPage/tutorial/PublishingADocumentationSite
 Keywords: [paclet, documentation, website, publish, preview, feedback, maintenance, release]
 RelatedGuides: [PacletPage]
+RelatedTutorials: [PublishingVersionedAssets, CachingADocumentationBuild]
 ---
 
 ## Preview a local paclet
@@ -106,5 +107,7 @@ Readers use the **Feedback** button to report an issue with a page. The publishi
 ## Build and publish in one command
 
 <code>[PublishPacletPage]()</code> builds documentation, deploys the paclet resource, publishes its site, and runs the public checks. Use `"DryRun" -> True` to prepare and inspect the archive locally before a release. Include `"Submit" -> True` only when you also intend to submit the paclet to the Wolfram Paclet Repository.
+
+For files that readers can download separately, see [Publishing Versioned Assets](paclet:WolframInstitute/PacletPage/tutorial/PublishingVersionedAssets).
 
 For repeated builds and releases, see [Caching a Documentation Build](paclet:WolframInstitute/PacletPage/tutorial/CachingADocumentationBuild).

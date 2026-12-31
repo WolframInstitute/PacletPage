@@ -7,7 +7,7 @@ URI: WolframInstitute/PacletPage/ref/DeployPacletResource
 Keywords: [paclet resource, deploy, cloud, PacletBuild, DeployedResources]
 SeeAlso: [BuildPacletDocumentation, SubmitPacletResource, PublishPacletPage, DeployPacletPage]
 RelatedGuides: [PacletPage]
-RelatedTutorials: [PublishingADocumentationSite]
+RelatedTutorials: [PublishingADocumentationSite, PublishingVersionedAssets]
 ---
 
 ## Usage

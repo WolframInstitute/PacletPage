@@ -7,7 +7,7 @@ URI: WolframInstitute/PacletPage/ref/PublishPacletPage
 Keywords: [publish, release, paclet, documentation, site, pipeline]
 SeeAlso: [BuildPacletDocumentation, DeployPacletResource, SubmitPacletResource, DeployPacletPage, CheckPacletPage]
 RelatedGuides: [PacletPage]
-RelatedTutorials: [PublishingADocumentationSite]
+RelatedTutorials: [PublishingADocumentationSite, PublishingVersionedAssets]
 ---
 
 ## Usage

@@ -7,7 +7,7 @@ URI: WolframInstitute/PacletPage/ref/CheckPacletPage
 Keywords: [check, reachability, maintenance, permissions]
 SeeAlso: [DeployPacletPage, SetPacletPagePermissions, PacletPageCatalog]
 RelatedGuides: [PacletPage]
-RelatedTutorials: [PublishingADocumentationSite]
+RelatedTutorials: [PublishingADocumentationSite, PublishingVersionedAssets]
 ---
 
 ## Usage

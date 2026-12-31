@@ -88,6 +88,8 @@ Keep the build directories between runs to reuse generated notebooks and web tra
 
 ## Versioned files outside the archive
 
+Follow [Publishing Versioned Assets](docs/Tutorials/PublishingVersionedAssets.md) to add a downloadable dictionary to the sample paclet and verify it offline.
+
 Declare `{"Asset", "Assets" -> {{"BridgeManifest", "Assets/bridges.json"}}}` in the paclet extensions. Include the small manifest in the paclet. Stage each payload under `extra-assets/<sha256>/<filename>`. Keep that directory out of version control. PacletPage excludes it from the build and verifies the finished ZIP.
 
 For a sample release, write the manifest from the exact bytes you will publish. Replace the account, site and paclet identity with yours.
