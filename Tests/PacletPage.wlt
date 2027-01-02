@@ -978,7 +978,7 @@ fixtureDocs[] := Module[{dir = CreateDirectory[]},
     dir
 ];
 
-notebookText[file_String] := Cases[Get[file], Cell[t_String, "Text"] :> t, Infinity];
+fixtureTextCells[file_String] := Cases[Get[file], Cell[t_String, "Text"] :> t, Infinity];
 
 withFixtureDocs[body_] := Module[{dir = fixtureDocs[], result},
     result = body[dir];
@@ -1013,7 +1013,7 @@ VerificationTest[
             FileNameTake[#, -2] & /@ Sort[first["Notebooks"]],
             Length /@ KeyTake[first, {"Converted", "Evaluated", "Cached", "Failed"}],
             Length /@ KeyTake[second, {"Converted", "Evaluated", "Cached", "Failed"}],
-            notebookText[FileNameJoin[{dir, "Documentation", "English", "ReferencePages", "Symbols", "Foo.nb"}]],
+            fixtureTextCells[FileNameJoin[{dir, "Documentation", "English", "ReferencePages", "Symbols", "Foo.nb"}]],
             Length[FileNames["*.nb", FileNameJoin[{dir, "build", "cache", "pages"}]]]
         }
     ]]],
@@ -1052,7 +1052,7 @@ VerificationTest[
         edited = BuildPacletDocumentation[dir, "Converter" -> fakeConvert, "Definition" -> None];
         Export[FileNameJoin[{dir, "Kernel", "Code.wl"}], "f[x_] := 2 x", "Text"];
         code = BuildPacletDocumentation[dir, "Converter" -> fakeConvert, "Definition" -> None];
-        tutorial = notebookText[FileNameJoin[{dir, "Documentation", "English", "Tutorials", "Steps.nb"}]];
+        tutorial = fixtureTextCells[FileNameJoin[{dir, "Documentation", "English", "Tutorials", "Steps.nb"}]];
         {
             FileNameTake /@ edited["Converted"], edited["Evaluated"],
             Length[code["Converted"]], Length[code["Evaluated"]], Last[tutorial],
@@ -1066,7 +1066,7 @@ VerificationTest[
 VerificationTest[
     withFixtureDocs[Function[dir, Module[{options},
         BuildPacletDocumentation[dir, "Converter" -> fakeConvert, "Definition" -> None, "EvaluateSeparator" -> <|"Symbol" -> All|>];
-        options = Last[notebookText[FileNameJoin[{dir, "Documentation", "English", #}]]] &;
+        options = Last[fixtureTextCells[FileNameJoin[{dir, "Documentation", "English", #}]]] &;
         options /@ {FileNameJoin[{"ReferencePages", "Symbols", "Foo.nb"}], FileNameJoin[{"Tutorials", "Steps.nb"}], FileNameJoin[{"Guides", "Main.nb"}]}
     ]]],
     {
@@ -1081,7 +1081,7 @@ VerificationTest[
     withFixtureDocs[Function[dir, Module[{options},
         BuildPacletDocumentation[dir, "Converter" -> fakeConvert, "Definition" -> None,
             "ConverterOptions" -> <|"foo-*.md" -> {"Evaluate" -> False}, "Main.md" -> {"MathFont" -> "X"}|>];
-        options = Last[notebookText[FileNameJoin[{dir, "Documentation", "English", #}]]] &;
+        options = Last[fixtureTextCells[FileNameJoin[{dir, "Documentation", "English", #}]]] &;
         options /@ {FileNameJoin[{"ReferencePages", "Symbols", "Foo.nb"}], FileNameJoin[{"Guides", "Main.nb"}], FileNameJoin[{"Tutorials", "Steps.nb"}]}
     ]]],
     {
@@ -1556,7 +1556,7 @@ VerificationTest[
         Function[fixture, Module[{store = CreateDirectory[], build, held, runs = {}},
             PPFakeConverter`$cacheLocation = PersistenceLocation["Local", store];
             build[] := BuildPacletDocumentation[fixture["Directory"], "Converter" -> PPFakeConverter`convert, "Definition" -> None, "Parallel" -> False];
-            held[] := First /@ (notebookText[FileNameJoin[{fixture["Directory"], "Documentation", "English", "ReferencePages", "Symbols", # <> ".nb"}]] & /@ {"foo", "bar"});
+            held[] := First /@ (fixtureTextCells[FileNameJoin[{fixture["Directory"], "Documentation", "English", "ReferencePages", "Symbols", # <> ".nb"}]] & /@ {"foo", "bar"});
             AppendTo[runs, {build[], held[]}];
             definitionCode[fixture, "x + 1", "4 x"];
             AppendTo[runs, {build[], held[]}];
@@ -3752,7 +3752,7 @@ VerificationTest[
         {
             FileNameTake /@ failing["Failed"],
             Length[failing["Notebooks"]],
-            notebookText[FileNameJoin[{dir, "Documentation", "English", "ReferencePages", "Symbols", "Foo.nb"}]][[2]],
+            fixtureTextCells[FileNameJoin[{dir, "Documentation", "English", "ReferencePages", "Symbols", "Foo.nb"}]][[2]],
             FileNameTake /@ fixed["Evaluated"]
         }
     ]]],
@@ -3878,7 +3878,7 @@ VerificationTest[
 VerificationTest[
     withFixtureDocs[Function[dir, Module[{before = Kernels[], parallel, serial},
         parallel = BuildPacletDocumentation[dir, "Converter" -> fakeConvert, "Definition" -> None, "Parallel" -> 2];
-        serial = Map[notebookText, Sort[parallel["Notebooks"]]];
+        serial = Map[fixtureTextCells, Sort[parallel["Notebooks"]]];
         {parallel["Kernels"], Length[parallel["Converted"]], parallel["Failed"], Kernels[] === before, Length[DeleteDuplicates[serial]]}
     ]]],
     {2, 3, {}, True, 3},
